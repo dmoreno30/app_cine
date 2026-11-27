@@ -419,3 +419,7 @@ pre.json-preview{background:#1e1e1c;color:#e8e6df;padding:16px;border-radius:8px
 .wz-leaf.wz-soon{ cursor:default; color:#9aa7b0; font-style:italic; }
 .wz-leaf.wz-soon:hover{ background:transparent; color:#9aa7b0; }
 .wz-leaf.wz-soon i{ font-size:15px; }
+
+/* Subprocesos (cuelgan de "Procesos comerciales") — una sangría más */
+.wz-leaf.sub{ margin-left:26px; font-size:12.5px; }
+.wz-leaf.sub i{ font-size:14px; }

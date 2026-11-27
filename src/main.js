@@ -3,7 +3,7 @@ import { ENTIDADES } from "./data/config.js";
 import { getArbol, renderArbol } from "./components/tree.js";
 import { renderHeader } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
-import { renderNEStep, attachNEListeners } from "./steps/neStep.js";
+import { renderDatosCliente, renderConfigComercial, attachNEListeners } from "./steps/neStep.js";
 import { renderClienteEmpresa, attachClienteEmpresa } from "./steps/clienteEmpresaStep.js";
 import { renderClienteCaptacion, attachClienteCaptacion } from "./steps/clienteCaptacionStep.js";
 import { renderSeleccionStep, attachSeleccionListeners } from "./steps/seleccionStep.js";
@@ -20,7 +20,7 @@ import { listarDesarrollos, crearDesarrollo, cargarDesarrollo, guardarDesarrollo
 import { escapeHtml, escapeAttr } from "./utils.js";
 
 let state = normalizar(resetState());
-let currentNodeKey = "ne";       // nodo activo del árbol (navegación por clave)
+let currentNodeKey = "cliente-datos";       // nodo activo del árbol (navegación por clave)
 let vista = "inicio";            // "inicio" | "init" | "form" | "cliente"
 let cargando = true;
 // Datos capturados en la pantalla de inicialización (antes de crear el registro).
@@ -154,7 +154,7 @@ async function crear(neTexto, tipo, conFormulario, base = {}) {
   aplicarMetaContexto();
   setStatus("Creando…");
   const r = await crearDesarrollo(datosComunes());
-  if (r && r.ok) { sesion.elementId = r.elementId; vista = "form"; currentNodeKey = "ne"; setStatus("Creado #" + r.elementId); render(); }
+  if (r && r.ok) { sesion.elementId = r.elementId; vista = "form"; currentNodeKey = "cliente-datos"; setStatus("Creado #" + r.elementId); render(); }
   else setStatus("Error: " + ((r && r.mensaje) || "no se pudo crear"));
 }
 async function continuar(elementId) {
@@ -166,7 +166,7 @@ async function continuar(elementId) {
     aplicarMetaContexto();
     sesion.elementId = r.elementId; sesion.tipo = r.tipo || "icine"; sesion.neTexto = r.neTexto || "";
     sesion.modoCliente = false; sesion.formStatus = r.formStatus || "";
-    vista = "form"; currentNodeKey = "ne"; setStatus("Editando #" + r.elementId); render();
+    vista = "form"; currentNodeKey = "cliente-datos"; setStatus("Editando #" + r.elementId); render();
   } else setStatus("Error: " + ((r && r.mensaje) || "no se pudo cargar"));
 }
 async function guardar() {
@@ -194,7 +194,7 @@ async function abrirFormulario(elementId) {
     state = normalizar(r.borrador || {});
     sesion.elementId = r.elementId; sesion.tipo = r.tipo || "icine"; sesion.neTexto = r.neTexto || "";
     sesion.modoCliente = true; sesion.formStatus = r.formStatus || "pendiente";
-    vista = "form"; currentNodeKey = "ne"; setStatus(""); render();
+    vista = "form"; currentNodeKey = "cliente-datos"; setStatus(""); render();
   } else setStatus("Error: " + ((r && r.mensaje) || "no se pudo cargar"));
 }
 async function guardarBorradorCliente() {
@@ -387,7 +387,8 @@ function render() {
   const entityKey = node.proc || null;   // para nodos de macroproceso (proc:<entidad>)
 
   let bodyHtml = "";
-  if (stepKey === "ne") bodyHtml = modoCliente ? renderClienteEmpresa(state) : renderNEStep(state);
+  if (stepKey === "cliente-datos") bodyHtml = modoCliente ? renderClienteEmpresa(state) : renderDatosCliente(state);
+  else if (stepKey === "com-config") bodyHtml = renderConfigComercial(state);
   else if (stepKey === "seleccion") bodyHtml = renderSeleccionStep(state, modoCliente);
   else if (stepKey === "equipo") bodyHtml = renderRolesCRM(state);
   else if (stepKey === "captacion") bodyHtml = modoCliente ? renderClienteCaptacion(state) : renderCaptacionStep(state);
@@ -502,7 +503,8 @@ function render() {
   }));
 
   const card = app.querySelector(".card");
-  if (stepKey === "ne") { if (modoCliente) attachClienteEmpresa(card, state, onChange); else attachNEListeners(card, state, onChange); }
+  if (stepKey === "cliente-datos") { if (modoCliente) attachClienteEmpresa(card, state, onChange); else attachNEListeners(card, state, onChange); }
+  else if (stepKey === "com-config") attachNEListeners(card, state, onChange);
   else if (stepKey === "seleccion") attachSeleccionListeners(card, state, onChange);
   else if (stepKey === "equipo" || stepKey === "proc-sel" || entityKey) attachProcesoComercialListeners(card, state, onChange);
   else if (stepKey === "captacion") { if (modoCliente) attachClienteCaptacion(card, state, onChange); else attachCaptacionListeners(card, state, onChange); }

@@ -1,7 +1,65 @@
 import { MONEDAS, WEBSERVICES } from "../data/config.js";
 import { escapeHtml, escapeAttr } from "../utils.js";
 
-export function renderNEStep(state) {
+/* ============================================================
+   DATOS DEL CLIENTE (global) — pantalla inicial mínima.
+   Solo lo que aplica a CUALQUIER desarrollo, sin importar si
+   el cliente luego elige comercial, chatbot, RRHH, etc.
+   ============================================================ */
+export function renderDatosCliente(state) {
+  const emp = state.empresa;
+  return `
+    <p class="step-title">Datos del cliente</p>
+    <p class="step-helper">Información básica de la empresa, común a cualquier desarrollo. Lo específico de cada proceso se pide dentro del proceso.</p>
+
+    <div class="field-block">
+      <label class="field-label">Nombre de la empresa / cliente</label>
+      <input type="text" data-cliente value="${escapeAttr(state.cliente)}" placeholder="Ej. Bicicentro">
+    </div>
+
+    <div class="field-block">
+      <label class="field-label">¿A qué se dedica la empresa? (antecedentes)</label>
+      <p class="step-helper" style="margin-top:2px">Contexto general: a qué se dedica, cómo trabaja hoy, qué problemas tiene y qué busca lograr. Va en los Antecedentes del iCINE.</p>
+      <textarea data-ne-descripcion rows="6" placeholder="Ej. SUR COMPANY es una empresa de ingeniería y venta de productos. Hoy gestiona sus oportunidades en hojas de cálculo, sin visibilidad del pipeline...">${escapeHtml(state.ne.descripcion)}</textarea>
+    </div>
+
+    <div class="field-block" style="display:flex;gap:12px;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px">
+        <label class="field-label">URL del Bitrix24 del cliente</label>
+        <input type="text" data-meta-url value="${escapeAttr(state.meta && state.meta.url || "")}" placeholder="https://cliente.bitrix24.es">
+      </div>
+      <div style="flex:1;min-width:220px">
+        <label class="field-label">Licencia actual</label>
+        <input type="text" data-meta-licencia value="${escapeAttr(state.meta && state.meta.licencia || "")}" placeholder="Ej. Professional, Standard, Gratuita…">
+      </div>
+    </div>
+
+    <div class="field-block">
+      <label class="field-label">¿La instancia/licencia actual alcanza o se recomienda upgrade?</label>
+      <p class="step-helper" style="margin-top:2px">Se agrega en "Recomendaciones funcionales y de infraestructura" del iCINE.</p>
+      <textarea data-empresa-recomendacion rows="2" placeholder="Ej. La licencia Standard alcanza para el alcance actual / Se recomienda upgrade a Professional...">${escapeHtml(emp.recomendacionInstancia || "")}</textarea>
+    </div>
+
+    <div class="field-block">
+      <label class="field-label">Infraestructura / Web Services</label>
+      <select data-empresa-webservice>
+        <option value="">No aplica</option>
+        ${WEBSERVICES.map((w) => `<option value="${escapeAttr(w)}" ${emp.webService === w ? "selected" : ""}>${w}</option>`).join("")}
+      </select>
+    </div>
+
+    <div class="field-block">
+      <label class="field-label">Fuera del alcance de este iCINE (Versión 2 / Fase 2)</label>
+      <textarea data-empresa-fasedos rows="3" placeholder="Qué queda propuesto para una fase posterior (integraciones, reportería avanzada, etc.)">${escapeHtml(emp.faseDos || "")}</textarea>
+    </div>`;
+}
+
+/* ============================================================
+   CONFIGURACIÓN GENERAL — COMERCIAL (dentro del macroproceso).
+   Datos propios del proceso comercial: no tienen sentido si el
+   cliente no implementa lo comercial (monedas, impuestos, etc.).
+   ============================================================ */
+export function renderConfigComercial(state) {
   const emp = state.empresa;
 
   const monedaChips = MONEDAS.map((m) => {
@@ -28,30 +86,8 @@ export function renderNEStep(state) {
     </div>` : "";
 
   return `
-    <p class="step-title">Detalles de la empresa</p>
-    <p class="step-helper">Datos generales de la empresa del cliente. Esta información le da contexto al iCINE.</p>
-
-    <div class="field-block">
-      <label class="field-label">Nombre del cliente</label>
-      <input type="text" data-cliente value="${escapeAttr(state.cliente)}" placeholder="Ej. Bicicentro">
-    </div>
-
-    <div class="field-block">
-      <label class="field-label">Antecedentes de la empresa</label>
-      <p class="step-helper" style="margin-top:2px">Describí bien el contexto: a qué se dedica, cómo trabaja hoy, qué problemas tiene y qué busca lograr. Este texto va en los Antecedentes del iCINE.</p>
-      <textarea data-ne-descripcion rows="6" placeholder="Ej. SUR COMPANY es una empresa de ingeniería y venta de productos. Hoy gestiona sus oportunidades en hojas de cálculo, sin visibilidad del pipeline ni trazabilidad. Busca ordenar y automatizar su proceso comercial en Bitrix24...">${escapeHtml(state.ne.descripcion)}</textarea>
-    </div>
-
-    <div class="field-block" style="display:flex;gap:12px;flex-wrap:wrap">
-      <div style="flex:1;min-width:220px">
-        <label class="field-label">URL del Bitrix24 del cliente</label>
-        <input type="text" data-meta-url value="${escapeAttr(state.meta && state.meta.url || "")}" placeholder="https://cliente.bitrix24.es">
-      </div>
-      <div style="flex:1;min-width:220px">
-        <label class="field-label">Licencia actual</label>
-        <input type="text" data-meta-licencia value="${escapeAttr(state.meta && state.meta.licencia || "")}" placeholder="Ej. Professional, Standard, Gratuita…">
-      </div>
-    </div>
+    <p class="step-title">Configuración general — Comercial</p>
+    <p class="step-helper">Datos propios del proceso comercial. Se usan en cotizaciones, facturas y catálogo; no aplican a otros desarrollos.</p>
 
     <div class="field-block">
       <label class="field-label">¿Qué tipo de productos o servicios vende?</label>
@@ -64,7 +100,7 @@ export function renderNEStep(state) {
     </div>
 
     <div class="field-block">
-      <label class="field-label">Cantidad de empleados</label>
+      <label class="field-label">Cantidad de empleados <span style="font-weight:400;color:var(--text-secondary)">— tamaño</span></label>
       <input type="text" data-empresa-empleados value="${escapeAttr(emp.cantidadEmpleados)}" placeholder="Ej. 25">
     </div>
 
@@ -85,28 +121,11 @@ export function renderNEStep(state) {
     <div class="field-block">
       <label class="chk-line"><input type="checkbox" data-empresa-usaimp ${emp.usaImpuestos ? "checked" : ""}> La empresa aplica impuestos</label>
     </div>
-    ${bloqueImpuestos}
-
-    <div class="field-block">
-      <label class="field-label">¿La instancia/licencia actual alcanza o se recomienda upgrade?</label>
-      <p class="step-helper" style="margin-top:2px">Se agrega en "Recomendaciones funcionales y de infraestructura" del iCINE.</p>
-      <textarea data-empresa-recomendacion rows="2" placeholder="Ej. La licencia Standard alcanza para el alcance actual / Se recomienda upgrade a Professional para automatizaciones ilimitadas...">${escapeHtml(emp.recomendacionInstancia || "")}</textarea>
-    </div>
-
-    <div class="field-block">
-      <label class="field-label">Infraestructura / Web Services</label>
-      <select data-empresa-webservice>
-        <option value="">No aplica</option>
-        ${WEBSERVICES.map((w) => `<option value="${escapeAttr(w)}" ${emp.webService === w ? "selected" : ""}>${w}</option>`).join("")}
-      </select>
-    </div>
-
-    <div class="field-block">
-      <label class="field-label">Fuera del alcance de este iCINE (Versión 2 / Fase 2)</label>
-      <textarea data-empresa-fasedos rows="3" placeholder="Qué queda propuesto para una fase posterior (integraciones, reportería avanzada, etc.)">${escapeHtml(emp.faseDos || "")}</textarea>
-    </div>`;
+    ${bloqueImpuestos}`;
 }
 
+/* Listeners compartidos: son defensivos (cada querySelector puede no existir),
+   así que sirven tanto para "Datos del cliente" como para "Config. comercial". */
 export function attachNEListeners(container, state, onChange) {
   const emp = state.empresa;
   const bind = (sel, setter) => { const el = container.querySelector(sel); if (el) el.addEventListener("input", (e) => { setter(e.target.value); onChange({ rerender: false }); }); };
