@@ -7,6 +7,7 @@ import { renderFooter } from "./components/footer.js";
 import { renderDatosCliente, renderConfigComercial, attachNEListeners } from "./steps/neStep.js";
 import { renderClienteEmpresa, attachClienteEmpresa } from "./steps/clienteEmpresaStep.js";
 import { renderClienteCaptacion, attachClienteCaptacion } from "./steps/clienteCaptacionStep.js";
+import { renderClienteApp, attachClienteApp } from "./steps/clienteAppStep.js";
 import { renderSeleccionStep, attachSeleccionListeners } from "./steps/seleccionStep.js";
 import { renderCaptacionStep, attachCaptacionListeners } from "./steps/captacionStep.js";
 import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM } from "./steps/procesoComercialStep.js";
@@ -399,7 +400,7 @@ function render() {
   else if (stepKey === "chatbot") bodyHtml = renderChatbotStep(state);
   else if (stepKey === "rrhh") bodyHtml = renderRRHHStep(state);
   else if (stepKey === "api") bodyHtml = renderAPIStep(state);
-  else if (stepKey === "app") bodyHtml = renderAppStep(state);
+  else if (stepKey === "app") bodyHtml = modoCliente ? renderClienteApp(state) : renderAppStep(state);
   else if (stepKey === "confirmacion") bodyHtml = renderConfirmacionStep(state, false);
 
   // Ayuda con textos fijos SOLO en el formulario del cliente (extranet).
@@ -521,7 +522,7 @@ function render() {
   else if (stepKey === "chatbot") attachChatbotListeners(card, state, onChange);
   else if (stepKey === "rrhh") attachRRHHListeners(card, state, onChange);
   else if (stepKey === "api") attachAPIListeners(card, state, onChange);
-  else if (stepKey === "app") attachAppListeners(card, state, onChange);
+  else if (stepKey === "app") { if (modoCliente) attachClienteApp(card, state, onChange); else attachAppListeners(card, state, onChange); }
   else if (stepKey === "confirmacion") attachConfirmacionListeners(card, state, onChange, null);
 }
 

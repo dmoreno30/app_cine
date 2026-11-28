@@ -155,6 +155,8 @@ export function defaultState() {
       crmEntidades: ["negociacion"], // si zona crm: entidades de la ficha (múltiple)
       crmUbicacion: "pestana",     // si zona crm: "pestana" | "toolbar" | "lateral"
       mockupUrl: "",               // enlace a mockup / diseño (Figma, imagen, etc.)
+      requiereIntegracion: false,  // (cliente) ¿la app se conecta/consume otro software?
+      integracionDetalle: "",      // (cliente) con cuál y para qué
       restringeUsuarios: false,    // ¿tiene restricción de acceso por usuario?
       usuariosPermitidos: "",      // a quiénes (si restringe)
       permisos: { crm: true, tareas: false, usuarios: false, telefonia: false, disco: false, chat: false, calendario: false },

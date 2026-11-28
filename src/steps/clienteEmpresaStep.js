@@ -19,7 +19,7 @@ export function renderClienteEmpresa(state) {
 
   return `
     <p class="step-title">Cuéntanos sobre ti</p>
-    <p class="step-helper">Con esta información arrancamos tu proyecto. Responde lo que sepas; puedes guardar un borrador y volver más tarde.</p>
+    <p class="step-helper">Solo unos datos básicos para arrancar tu proyecto. Puedes guardar un borrador y volver más tarde.</p>
 
     <div class="field-block">
       <label class="field-label">¿Cómo se llama tu empresa?</label>
@@ -27,25 +27,9 @@ export function renderClienteEmpresa(state) {
     </div>
 
     <div class="field-block">
-      <label class="field-label">¿A qué se dedica y qué vende?</label>
-      <textarea data-cli-emp="tipoProductos" rows="3" placeholder="Ej. Vendemos e instalamos equipos de climatización para empresas…">${escapeHtml(emp.tipoProductos || "")}</textarea>
-    </div>
-
-    <div class="field-block">
-      <label class="field-label">Cuéntanos un poco más sobre tu empresa</label>
-      <p class="step-helper" style="margin-top:2px">¿Cómo trabajan hoy? ¿Qué te gustaría mejorar o lograr con Bitrix24?</p>
-      <textarea data-cli-ne-desc rows="5" placeholder="Ej. Hoy llevamos los clientes en hojas de cálculo y se nos pierden oportunidades. Queremos ordenar y automatizar el proceso de ventas…">${escapeHtml((state.ne && state.ne.descripcion) || "")}</textarea>
-    </div>
-
-    <div class="field-block">
-      <label class="field-label">¿Con qué monedas trabajas?</label>
-      <div class="canal-grid">${monedaChips}</div>
-      <input type="text" data-cli-emp="otrasMonedas" value="${escapeAttr(emp.otrasMonedas || "")}" placeholder="¿Otra moneda? escríbela aquí" style="margin-top:8px">
-    </div>
-
-    <div class="field-block">
-      <label class="field-label">¿Ya tienes tus productos cargados en Bitrix24?</label>
-      ${siNo(emp.productosEnBitrix || "")}
+      <label class="field-label">¿A qué se dedica tu empresa?</label>
+      <p class="step-helper" style="margin-top:2px">Contanos en pocas líneas qué hacen y qué te gustaría mejorar con Bitrix24.</p>
+      <textarea data-cli-ne-desc rows="5" placeholder="Ej. Vendemos e instalamos equipos de climatización. Hoy llevamos los clientes en hojas de cálculo y queremos ordenar el proceso de ventas…">${escapeHtml((state.ne && state.ne.descripcion) || "")}</textarea>
     </div>
 
     <hr style="margin:18px 0;border:none;border-top:1px solid #eee">
@@ -56,15 +40,9 @@ export function renderClienteEmpresa(state) {
       <input type="text" data-cli-meta="url" value="${escapeAttr(meta.url || "")}" placeholder="Ej. https://tuempresa.bitrix24.es">
     </div>
 
-    <div class="field-block" style="display:flex;gap:12px;flex-wrap:wrap">
-      <div style="flex:1;min-width:200px">
-        <label class="field-label">¿Qué licencia tienes?</label>
-        <input type="text" data-cli-meta="licencia" value="${escapeAttr(meta.licencia || "")}" placeholder="Ej. Standard, Professional…">
-      </div>
-      <div style="flex:1;min-width:200px">
-        <label class="field-label">¿Cuándo vence?</label>
-        <input type="text" data-cli-meta="licenciaVence" value="${escapeAttr(meta.licenciaVence || "")}" placeholder="Ej. 15/03/2026">
-      </div>
+    <div class="field-block">
+      <label class="field-label">¿Qué licencia tienes?</label>
+      <input type="text" data-cli-meta="licencia" value="${escapeAttr(meta.licencia || "")}" placeholder="Ej. Standard, Professional, Gratuita…">
     </div>`;
 }
 
