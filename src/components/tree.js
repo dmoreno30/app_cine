@@ -40,7 +40,8 @@ export function getArbol(state, opts = {}) {
 
   // --- Datos del cliente (global, mínimo) ---
   nodes.push({ key: "cliente-datos", label: "Datos del cliente", icon: "ti-building", area: "cliente" });
-  if (!modoCliente) nodes.push({ key: "seleccion", label: "Selección de desarrollos", icon: "ti-checklist", area: "cliente" });
+  // El cliente (extranet) también elige qué necesita.
+  nodes.push({ key: "seleccion", label: modoCliente ? "¿Qué necesitas?" : "Selección de desarrollos", icon: "ti-checklist", area: "cliente" });
 
   // --- Macroproceso 2: Marketing / Comercial (si está marcado) ---
   const comercialOn = d.captacion || d.proceso;

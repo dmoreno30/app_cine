@@ -1,6 +1,7 @@
 import { defaultState, resetState, PIPELINE_NOMBRE_DEF } from "./state.js";
 import { ENTIDADES } from "./data/config.js";
 import { getArbol, renderArbol } from "./components/tree.js";
+import { HELP, helpBar, initHelp } from "./components/help.js";
 import { renderHeader } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
 import { renderDatosCliente, renderConfigComercial, attachNEListeners } from "./steps/neStep.js";
@@ -401,6 +402,13 @@ function render() {
   else if (stepKey === "app") bodyHtml = renderAppStep(state);
   else if (stepKey === "confirmacion") bodyHtml = renderConfirmacionStep(state, false);
 
+  // Ayuda con textos fijos SOLO en el formulario del cliente (extranet).
+  if (modoCliente) {
+    const HELP_KEY = { captacion: "marketing", reporteria: "reportes", chatbot: "chatbot", api: "api", app: "app" };
+    const hk = entityKey || HELP_KEY[stepKey] || null;
+    if (hk && HELP[hk]) bodyHtml = helpBar(hk) + bodyHtml;
+  }
+
   // Campo "Consideraciones" + Capacitación (CIP) por NE: solo desarrollador.
   // "proceso" se maneja dentro del nodo "Procesos comerciales" (renderProcSel);
   // "captacion" captura lo suyo dentro del propio paso.
@@ -518,6 +526,7 @@ function render() {
 }
 
 async function init() {
+  initHelp();
   render();
   await initBitrix();
   const c = await obtenerContextoBX();

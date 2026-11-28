@@ -2,6 +2,8 @@
 // Solo los marcados aparecen en el árbol. Los no documentados quedan como
 // "Próximamente" (no se pueden marcar aún).
 //
+import { helpBtn } from "../components/help.js";
+
 // Mapeo con los flags internos que lee el generador del iCINE:
 //  - "Marketing / Comercial"  -> activa captacion + proceso juntos
 //  - "Recursos Humanos"       -> rrhh
@@ -38,23 +40,25 @@ function activo(d, key) {
   return !!d[key];
 }
 
-function card(m, on, num) {
+function card(m, on, num, ayuda) {
   const badge = num ? `<span class="sel-num">${num}</span>` : "";
+  const help = ayuda ? helpBtn(m.help || m.key) : "";
   return `
     <div class="sel-card ${on ? "on" : ""}" data-toggle-des="${m.key}">
       <div class="sel-check">${on ? '<i class="ti ti-check"></i>' : ""}</div>
       <div class="sel-body">
-        <div class="sel-title">${badge}<i class="ti ${m.icon}"></i> ${m.label}</div>
+        <div class="sel-title">${badge}<i class="ti ${m.icon}"></i> ${m.label} ${help}</div>
         <div class="sel-desc">${m.desc}</div>
       </div>
     </div>`;
 }
-function cardProx(m) {
+function cardProx(m, ayuda) {
+  const help = ayuda ? helpBtn(m.key) : "";
   return `
     <div class="sel-card locked" style="opacity:.6">
       <div class="sel-check"></div>
       <div class="sel-body">
-        <div class="sel-title"><span class="sel-num">${m.n}</span><i class="ti ${m.icon}"></i> ${m.label}</div>
+        <div class="sel-title"><span class="sel-num">${m.n}</span><i class="ti ${m.icon}"></i> ${m.label} ${help}</div>
         <div class="sel-lock"><i class="ti ti-clock"></i> Próximamente</div>
       </div>
     </div>`;
@@ -63,8 +67,8 @@ function cardProx(m) {
 export function renderSeleccionStep(state, modoCliente) {
   const d = ensureDesarrollos(state);
 
-  const macros = MACROS.map((m) => m.soon ? cardProx(m) : card(m, activo(d, m.key), m.n)).join("");
-  const otros = OTROS.map((m) => card(m, d[m.key])).join("");
+  const macros = MACROS.map((m) => m.soon ? cardProx(m, modoCliente) : card(m, activo(d, m.key), m.n, modoCliente)).join("");
+  const otros = OTROS.map((m) => card(m, d[m.key], null, modoCliente)).join("");
 
   const titulo = modoCliente ? "¿Qué necesitas implementar?" : "Selección de desarrollos";
   const ayuda = modoCliente
@@ -87,7 +91,8 @@ export function renderSeleccionStep(state, modoCliente) {
 export function attachSeleccionListeners(container, state, onChange) {
   ensureDesarrollos(state);
   container.querySelectorAll("[data-toggle-des]").forEach((el) => {
-    el.addEventListener("click", () => {
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-help]")) return;   // clic en ayuda: no togglea la tarjeta
       const key = el.getAttribute("data-toggle-des");
       if (key === "comercial") {
         // Marketing / Comercial activa o desactiva todo el macroproceso (captación + proceso).
