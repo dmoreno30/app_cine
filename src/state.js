@@ -147,6 +147,8 @@ export function defaultState() {
     },
     // Datos libres de los módulos nuevos (API; app ahora tiene su propio objeto).
     modulos: { api: "", app: "" },
+    // Notas libres del cliente (formulario extranet) por módulo simplificado.
+    notaCliente: { reporteria: "", chatbot: "", api: "" },
     // Aplicación a medida (NE "app"): tipo, dónde se incrusta, permisos, endpoints y actividades.
     app: {
       descripcion: "",
