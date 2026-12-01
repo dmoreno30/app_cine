@@ -166,3 +166,89 @@ export function attachNEListeners(container, state, onChange) {
     emp.impuestos.splice(parseInt(el.getAttribute("data-remove-imp"), 10), 1); onChange({ rerender: true });
   }));
 }
+
+/* ============================================================
+   CONFIGURACIÓN GENERAL — COMERCIAL, versión CLIENTE (extranet).
+   Reducida y amable: productos, si cargará productos, dirección,
+   empleados, monedas, unidades y, en múltiple, orígenes y tipos de
+   contacto/compañía. Sin impuestos ni datos fiscales.
+   ============================================================ */
+export function renderClienteConfigComercial(state) {
+  const emp = state.empresa;
+  if (!Array.isArray(emp.origenes)) emp.origenes = [];
+  if (!Array.isArray(emp.tiposContacto)) emp.tiposContacto = [];
+  if (!Array.isArray(emp.tiposCompania)) emp.tiposCompania = [];
+
+  const monedaChips = MONEDAS.map((m) => `<div class="canal-chip ${emp.monedas[m.key] ? "on" : ""}" data-toggle-moneda="${m.key}">${m.label}</div>`).join("");
+  const lista = (attr, arr, ph) => {
+    const rows = (arr || []).map((v, i) => `
+      <div class="row-flex">
+        <input type="text" data-lista="${attr}" data-lista-idx="${i}" value="${escapeAttr(v)}" placeholder="${ph}">
+        <button class="icon-btn" data-lista-del="${attr}|${i}"><i class="ti ti-x"></i></button>
+      </div>`).join("");
+    return `${rows}<button class="add-btn" data-lista-add="${attr}"><i class="ti ti-plus" style="margin-right:4px"></i>Agregar</button>`;
+  };
+  const pb = emp.productosEnBitrix || "";
+
+  return `
+    <p class="step-title">Configuración general</p>
+    <p class="step-helper">Unos datos de tu operación comercial para dejar Bitrix24 a tu medida.</p>
+
+    <div class="field-block">
+      <label class="field-label">¿Qué tipo de productos o servicios vendés?</label>
+      <textarea data-empresa-productos rows="3" placeholder="Ej. Repuestos, accesorios y servicio técnico…">${escapeHtml(emp.tipoProductos || "")}</textarea>
+    </div>
+    <div class="field-block">
+      <label class="field-label">¿Vas a cargar tus productos en Bitrix24?</label>
+      <select data-empresa-productosbitrix>
+        <option value="" ${!pb ? "selected" : ""}>Seleccioná…</option>
+        <option value="si" ${pb === "si" ? "selected" : ""}>Sí</option>
+        <option value="no" ${pb === "no" ? "selected" : ""}>No</option>
+      </select>
+    </div>
+    <div class="field-block">
+      <label class="field-label">Dirección de la empresa</label>
+      <input type="text" data-empresa-direccion value="${escapeAttr(emp.direccion || "")}" placeholder="Dirección">
+    </div>
+    <div class="field-block">
+      <label class="field-label">¿Cuántos empleados tiene?</label>
+      <input type="text" data-empresa-empleados value="${escapeAttr(emp.cantidadEmpleados || "")}" placeholder="Ej. 25">
+    </div>
+    <div class="field-block">
+      <label class="field-label">¿Con qué monedas trabajás?</label>
+      <div class="canal-grid">${monedaChips}</div>
+      <input type="text" data-empresa-otras-monedas value="${escapeAttr(emp.otrasMonedas || "")}" placeholder="¿Otra moneda? escribila acá" style="margin-top:8px">
+    </div>
+    <div class="field-block">
+      <label class="field-label">¿Qué unidades de medida manejás?</label>
+      <input type="text" data-empresa-unidades value="${escapeAttr(emp.unidadesMedida || "")}" placeholder="Ej. unidad, caja, kg, metro…">
+    </div>
+    <div class="field-block cli-sec">
+      <label class="field-label">¿Por qué canales te llegan los clientes? <span style="font-weight:400;color:var(--text-secondary)">— orígenes</span></label>
+      <p class="step-helper">Ej. Facebook, Instagram, referidos, página web… Podés agregar varios.</p>
+      ${lista("origenes", emp.origenes, "Ej. Instagram")}
+    </div>
+    <div class="field-block cli-sec">
+      <label class="field-label">¿Qué tipos de contacto manejás?</label>
+      <p class="step-helper">Ej. Cliente, proveedor, distribuidor… Podés agregar varios.</p>
+      ${lista("tiposContacto", emp.tiposContacto, "Ej. Cliente")}
+    </div>
+    <div class="field-block cli-sec">
+      <label class="field-label">¿Qué tipos de compañía manejás?</label>
+      <p class="step-helper">Ej. Empresa, pyme, institución… Podés agregar varios.</p>
+      ${lista("tiposCompania", emp.tiposCompania, "Ej. Pyme")}
+    </div>`;
+}
+
+export function attachClienteConfigComercial(container, state, onChange) {
+  attachNEListeners(container, state, onChange); // productos, dirección, empleados, monedas, otras monedas, unidades
+  const emp = state.empresa;
+  const pb = container.querySelector("[data-empresa-productosbitrix]");
+  if (pb) pb.addEventListener("change", (e) => { emp.productosEnBitrix = e.target.value; onChange({ rerender: false }); });
+  const ensure = (a) => { if (!Array.isArray(emp[a])) emp[a] = []; return emp[a]; };
+  container.querySelectorAll("[data-lista]").forEach((el) => el.addEventListener("input", (e) => {
+    const a = el.getAttribute("data-lista"); const i = parseInt(el.getAttribute("data-lista-idx"), 10); ensure(a)[i] = e.target.value; onChange({ rerender: false });
+  }));
+  container.querySelectorAll("[data-lista-add]").forEach((el) => el.addEventListener("click", () => { ensure(el.getAttribute("data-lista-add")).push(""); onChange({ rerender: true }); }));
+  container.querySelectorAll("[data-lista-del]").forEach((el) => el.addEventListener("click", () => { const [a, i] = el.getAttribute("data-lista-del").split("|"); ensure(a).splice(parseInt(i, 10), 1); onChange({ rerender: true }); }));
+}

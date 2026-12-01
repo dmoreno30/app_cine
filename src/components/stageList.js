@@ -1,9 +1,9 @@
-import { escapeAttr, escapeHtml, pipeActivo } from "../utils.js";
+import { escapeAttr, escapeHtml } from "../utils.js";
 
 function nombreDe(x) { return typeof x === "string" ? x : (x.nombre || ""); }
 function descDe(x) { return typeof x === "string" ? "" : (x.descripcion || ""); }
 
-export function renderStageList(entityKey, listKey, label, list, labelClass) {
+export function renderStageList(entityKey, listKey, label, list) {
   const rows = (list || []).map((val, i) => `
     <div class="stage-item">
       <div class="row-flex">
@@ -16,7 +16,7 @@ export function renderStageList(entityKey, listKey, label, list, labelClass) {
     </div>`).join("");
   return `
     <div class="field-block">
-      <label class="field-label ${labelClass || ""}">${label}</label>
+      <label class="field-label">${label}</label>
       ${rows}
       <button class="add-btn" data-add-stage="${entityKey}|${listKey}"><i class="ti ti-plus" style="margin-right:4px"></i>Agregar etapa</button>
     </div>`;
@@ -29,25 +29,24 @@ export function attachStageListeners(container, state, onChange) {
       const list = el.getAttribute("data-stage-list");
       const idx = parseInt(el.getAttribute("data-stage-idx"), 10);
       const prop = el.getAttribute("data-stage-prop");
-      const tgt = pipeActivo(state, entity);
-      let item = tgt[list][idx];
+      let item = state.entidades[entity][list][idx];
       if (typeof item === "string") item = { nombre: item, descripcion: "" };
       item[prop] = e.target.value;
-      tgt[list][idx] = item;
+      state.entidades[entity][list][idx] = item;
       onChange({ rerender: false });
     });
   });
   container.querySelectorAll("[data-add-stage]").forEach((el) => {
     el.addEventListener("click", () => {
       const [entity, list] = el.getAttribute("data-add-stage").split("|");
-      pipeActivo(state, entity)[list].push({ nombre: "", descripcion: "" });
+      state.entidades[entity][list].push({ nombre: "", descripcion: "" });
       onChange({ rerender: true });
     });
   });
   container.querySelectorAll("[data-remove-stage]").forEach((el) => {
     el.addEventListener("click", () => {
       const [entity, list, idx] = el.getAttribute("data-remove-stage").split("|");
-      const arr = pipeActivo(state, entity)[list];
+      const arr = state.entidades[entity][list];
       if (arr.length > 1) arr.splice(parseInt(idx, 10), 1);
       onChange({ rerender: true });
     });

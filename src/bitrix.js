@@ -17,6 +17,18 @@ function call(method, params) {
     } catch (e) { resolve(null); }
   });
 }
+// Igual que call(), pero devuelve también el error (para diagnóstico).
+function callRaw(method, params) {
+  return new Promise((resolve) => {
+    try {
+      window.BX24.callMethod(method, params, (r) => {
+        let error = null;
+        try { const e = r && r.error && r.error(); if (e) error = (e.error_description || e.ex && e.ex.error_description || e.getError && e.getError() || JSON.stringify(e)); } catch (x) { error = "error"; }
+        resolve({ data: (r && r.data) ? r.data() : null, error });
+      });
+    } catch (e) { resolve({ data: null, error: String(e && e.message) }); }
+  });
+}
 export async function obtenerContextoBX() {
   if (!enBitrix()) return { proyectoId: null, usuario: null, proyectoNombre: "", jefeId: "", esExtranet: false };
   let proyectoId = null;
@@ -26,7 +38,15 @@ export async function obtenerContextoBX() {
     proyectoId = o.groupId || o.GROUP_ID || o.group_id || o.ID || o.id || null;
   } catch (e) { /* sin placement */ }
 
-  const u = await call("user.current", {});
+  // user.current con captura de error (en algunos portales falla por falta de scope).
+  const uc = await callRaw("user.current", {});
+  let u = uc.data;
+  // Respaldo: 'profile' suele estar disponible aunque falle user.current.
+  let prof = null; const profRaw = u ? { data: null, error: null } : await callRaw("profile", {});
+  if (!u && profRaw.data) { prof = profRaw.data; u = prof; }
+  // getAuth: trae member_id y, en algunas versiones, user_id.
+  let auth = null; try { auth = window.BX24.getAuth ? window.BX24.getAuth() : null; } catch (e) { auth = null; }
+
   const usuario = u ? { id: u.ID, nombre: `${u.NAME || ""} ${u.LAST_NAME || ""}`.trim() } : null;
 
   // Extranet solo si lo confirmamos: USER_TYPE === "extranet" (o email). Si no se
@@ -35,19 +55,30 @@ export async function obtenerContextoBX() {
   let debug = {};
   try {
     let userType = u && u.USER_TYPE;
+    let dept = u && u.UF_DEPARTMENT;   // los empleados pertenecen a un departamento; el extranet no
     let userGetEstado = "no consultado";
+    let userGetError = null;
     if (userType === undefined && u && u.ID) {
-      const ug = await call("user.get", { FILTER: { ID: u.ID } });
-      const uu = Array.isArray(ug) ? ug[0] : (ug && Object.values(ug)[0]);
+      const ugr = await callRaw("user.get", { FILTER: { ID: u.ID } });
+      const uu = Array.isArray(ugr.data) ? ugr.data[0] : (ugr.data && Object.values(ugr.data)[0]);
       userType = uu && uu.USER_TYPE;
+      if (dept === undefined && uu) dept = uu.UF_DEPARTMENT;
       userGetEstado = uu ? "ok" : "null / sin acceso";
+      userGetError = ugr.error;
     }
     const tipo = String(userType || "").toLowerCase();
-    esExtranet = tipo === "extranet" || tipo === "email";
+    const tieneDepto = Array.isArray(dept) ? dept.filter(Boolean).length > 0 : !!dept;
+    if (tipo === "employee") esExtranet = false;
+    else if (tipo === "extranet" || tipo === "email") esExtranet = true;
+    else esExtranet = !tieneDepto;   // sin USER_TYPE: decide el departamento (intranet tiene, extranet no)
     debug = {
       userTypeCurrent: (u && ("USER_TYPE" in u)) ? u.USER_TYPE : "(ausente)",
       userTypeResuelto: userType === undefined ? "(indefinido)" : userType,
-      userGet: userGetEstado,
+      userCurrentError: uc.error || "(sin error)",
+      profile: profRaw.data ? "ok" : (profRaw.error || "no consultado"),
+      userGet: userGetEstado + (userGetError ? ` (${userGetError})` : ""),
+      departamento: tieneDepto ? "sí (intranet)" : "no (extranet)",
+      auth: auth ? `member_id=${auth.member_id || "-"} user_id=${auth.user_id || "(ausente)"}` : "(sin getAuth)",
       keys: u ? Object.keys(u).join(", ") : "(sin user)"
     };
   } catch (e) { esExtranet = false; debug = { error: String(e && e.message) }; }

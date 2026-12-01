@@ -46,8 +46,10 @@ export function getArbol(state, opts = {}) {
   // --- Macroproceso 2: Marketing / Comercial (si está marcado) ---
   const comercialOn = d.captacion || d.proceso;
   if (comercialOn) {
-    // a) Configuración general · b) Equipo y estructura (solo desarrollador)
-    if (!modoCliente) {
+    // a) Configuración general (cliente y desarrollador) · b) Equipo (solo desarrollador)
+    if (modoCliente) {
+      nodes.push({ key: "com-config", label: "Configuración general", icon: "ti-adjustments", area: "comercial", child: true });
+    } else {
       nodes.push({ key: "com-config", label: "a) Configuración general", icon: "ti-adjustments", area: "comercial", child: true });
       nodes.push({ key: "equipo", label: "b) Equipo y estructura", icon: "ti-users", area: "comercial", child: true });
     }
