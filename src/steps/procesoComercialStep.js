@@ -110,6 +110,50 @@ export function renderProcSel(state) {
   return `${introHtml}${capHtml}${selHelp}${mapHtml}${consHtml}`;
 }
 
+/* ============================================================
+   VERSIONES CLIENTE (extranet) — formulario reducido.
+   Al cliente NO se le pide: paso a paso, campos, automatizaciones,
+   actividades, tiempos, capacitación ni consideraciones. Solo lo
+   esencial: qué procesos usa y, por proceso, el flujo y las etapas.
+   ============================================================ */
+
+// "Procesos comerciales" para el cliente: intro simple + selector. Sin tiempos.
+export function renderClienteProcSel(state) {
+  return `
+    <p class="step-title">Tu proceso comercial</p>
+    <p class="step-helper">Marcá las partes de tu proceso de ventas que usás hoy. Cada una aparecerá en el menú para que nos cuentes cómo funciona.</p>
+    ${renderEntityMap(state, null)}`;
+}
+
+// Un subproceso (prospección, negociación, etc.) para el cliente: solo flujo y,
+// si corresponde, etapas. Nada de tiempos.
+export function renderClienteEntidad(state, key) {
+  const cfg = ENTIDADES[key];
+  if (cfg.type === "postventa") return renderPostventaForm(state.entidades[key]);
+  const esPipeline = cfg.type === "pipeline";
+  const pipe = esPipeline ? pipeActivo(state, key) : state.entidades[key];
+
+  const flujo = `
+    <div class="field-block">
+      <label class="field-label">¿Cómo funciona este proceso? <span style="font-weight:400;color:var(--text-secondary)">— ${escapeHtml(cfg.label.toLowerCase())}</span></label>
+      <p class="step-helper">Contanos con tus palabras cómo se maneja hoy, de principio a fin.</p>
+      <textarea data-entity-text="${key}" data-entity-prop="flujo" rows="5" placeholder="Ej. Llega un interesado, lo registramos, lo contactamos y le hacemos seguimiento hasta cerrar o descartar…">${escapeHtml(pipe.flujo || "")}</textarea>
+    </div>`;
+
+  const etapas = esPipeline ? `
+    <div class="field-block" style="border-top:1px solid #eee;margin-top:14px;padding-top:12px">
+      <label class="field-label">¿Qué etapas tiene este proceso?</label>
+      <p class="step-helper">Las fases por las que pasa (ej. Nuevo → Contactado → Propuesta → Ganado). Agregá las que correspondan.</p>
+      ${renderStageList(key, "etapasProgreso", "Etapas de avance", pipe.etapasProgreso, "et-progreso")}
+      ${renderStageList(key, "etapasFallo", "Etapas de descarte (cuando no se concreta)", pipe.etapasFallo, "et-descarte")}
+    </div>` : "";
+
+  return `
+    <p class="step-title">${escapeHtml(cfg.label)}</p>
+    ${flujo}
+    ${etapas}`;
+}
+
 export function renderEntityForm(state, key) {
   const cfg = ENTIDADES[key];
   const data = state.entidades[key];

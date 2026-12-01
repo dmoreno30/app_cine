@@ -10,7 +10,7 @@ import { renderClienteCaptacion, attachClienteCaptacion } from "./steps/clienteC
 import { renderClienteApp, attachClienteApp } from "./steps/clienteAppStep.js";
 import { renderSeleccionStep, attachSeleccionListeners } from "./steps/seleccionStep.js";
 import { renderCaptacionStep, attachCaptacionListeners } from "./steps/captacionStep.js";
-import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM } from "./steps/procesoComercialStep.js";
+import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM, renderClienteProcSel, renderClienteEntidad } from "./steps/procesoComercialStep.js";
 import { renderReporteriaStep, attachReporteriaListeners } from "./steps/reporteriaStep.js";
 import { renderChatbotStep, attachChatbotListeners } from "./steps/chatbotStep.js";
 import { renderRRHHStep, attachRRHHListeners } from "./steps/rrhhStep.js";
@@ -394,8 +394,8 @@ function render() {
   else if (stepKey === "seleccion") bodyHtml = renderSeleccionStep(state, modoCliente);
   else if (stepKey === "equipo") bodyHtml = renderRolesCRM(state);
   else if (stepKey === "captacion") bodyHtml = modoCliente ? renderClienteCaptacion(state) : renderCaptacionStep(state);
-  else if (stepKey === "proc-sel") bodyHtml = renderProcSel(state);
-  else if (entityKey) { prepararEntidad(entityKey); bodyHtml = renderEntityForm(state, entityKey); }
+  else if (stepKey === "proc-sel") bodyHtml = modoCliente ? renderClienteProcSel(state) : renderProcSel(state);
+  else if (entityKey) { prepararEntidad(entityKey); bodyHtml = modoCliente ? renderClienteEntidad(state, entityKey) : renderEntityForm(state, entityKey); }
   else if (stepKey === "reporteria") bodyHtml = renderReporteriaStep(state);
   else if (stepKey === "chatbot") bodyHtml = renderChatbotStep(state);
   else if (stepKey === "rrhh") bodyHtml = renderRRHHStep(state);
