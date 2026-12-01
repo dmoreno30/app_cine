@@ -1,4 +1,4 @@
-import { ENTIDADES, ORDEN_ENTIDADES, PERMISOS_CRM, ROL_SUPERVISOR } from "../data/config.js";
+import { ENTIDADES, ORDEN_ENTIDADES, PERMISOS_CRM, ROL_SUPERVISOR, PERIFERICOS, PERI_LABEL } from "../data/config.js";
 import { pipelineConfig, PIPELINE_NOMBRE_DEF } from "../state.js";
 import { renderEntityMap, attachEntityMapListeners } from "../components/entityMap.js";
 import { renderStageList, attachStageListeners } from "../components/stageList.js";
@@ -112,16 +112,36 @@ export function renderProcSel(state) {
 
 /* ============================================================
    VERSIONES CLIENTE (extranet) — formulario reducido e intuitivo.
-   Al cliente NO se le pide: paso a paso, automatizaciones, actividades,
-   tiempos, capacitación ni consideraciones. Sí: qué procesos usa y,
-   por proceso, el flujo, las etapas, los campos que necesita, si se
-   integra con otro software y si necesita reportería.
+   Al cliente NO se le pide: paso a paso, actividades, tiempos,
+   capacitación ni consideraciones. Sí, en lenguaje simple: qué procesos
+   usa y, por proceso: cómo funciona, sus etapas (con un dibujo guía),
+   los campos que necesita, cómo se comunica, automatizaciones deseadas,
+   si se integra con otro software, si genera entregables (documentos /
+   firmas), si necesita migrar datos y si necesita reportería.
    ============================================================ */
 
 // Nombres amables de cada proceso para el cliente.
 const CLI_PROC_LABEL = {
   prospectos: "Prospección", negociaciones: "Negociación", contactos: "Gestión de Contacto",
   companias: "Gestión de Compañías", cotizaciones: "Cotización", facturas: "Facturación", postventa: "Post-venta"
+};
+
+// Texto amigable de encabezado por proceso.
+const CLI_ENT_INTRO = {
+  prospectos: "Cuéntanos cómo captas y haces seguimiento a tus posibles clientes, desde que muestran interés hasta que se convierten en una oportunidad o se descartan.",
+  negociaciones: "Cuéntanos cómo llevas tus oportunidades de venta, desde que se abren hasta que se ganan o se pierden. Si vendes de varias formas, puedes definir más de un flujo.",
+  contactos: "Cuéntanos qué información necesitas tener de cada persona con la que te relacionas.",
+  companias: "Cuéntanos qué información necesitas tener de cada empresa con la que trabajas.",
+  cotizaciones: "Cuéntanos cómo armas y envías tus cotizaciones a los clientes.",
+  facturas: "Cuéntanos cómo manejas tus facturas dentro de tu proceso de venta."
+};
+
+// Frase amigable para la sección de etapas, por proceso.
+const CLI_ETAPAS_INTRO = {
+  prospectos: "Vamos a definir las fases por las que avanza tu prospecto.",
+  negociaciones: "Vamos a definir las fases por las que avanza tu oportunidad de venta.",
+  cotizaciones: "Vamos a definir las fases por las que avanza tu cotización.",
+  facturas: "Vamos a definir las fases por las que avanza tu factura."
 };
 
 // Ejemplo de reporte adaptado a cada proceso (placeholder del campo de reportería).
@@ -132,12 +152,155 @@ const CLI_REP_EJ = {
   companias: "Ej. Compañías por industria, tamaño o ubicación",
   cotizaciones: "Ej. Cotizaciones enviadas vs. aceptadas y monto promedio",
   facturas: "Ej. Facturación por mes y facturas pendientes de cobro",
-  postventa: "Ej. Tickets de soporte por mes y tiempo de resolución"
+  postventa: "Ej. Tickets de soporte por mes y tiempo de resolución",
+  cobranza: "Ej. Cuánto está pendiente de cobro y qué tan atrasado",
+  aprobacion: "Ej. Solicitudes aprobadas vs. rechazadas por mes"
 };
 
-// "Procesos comerciales" (cliente): selección simple y clara de qué usa.
+/* ---------- Resolución del objeto destino (entidad o periférico) ---------- */
+// sk = "ent:<entidad>" | "peri:<periferico>"
+function cliTarget(state, sk) {
+  const [scope, key] = sk.split(":");
+  if (scope === "peri") { if (!state.perifericos) state.perifericos = {}; return state.perifericos[key]; }
+  return state.entidades[key];
+}
+function ensureAD(o, prop) { if (!o[prop] || typeof o[prop] !== "object") o[prop] = { activo: false, detalle: "" }; return o[prop]; }
+function ensureRep(o) {
+  if (!o.reporteria || typeof o.reporteria !== "object") o.reporteria = { activo: false, items: [] };
+  if (!Array.isArray(o.reporteria.items)) o.reporteria.items = o.reporteria.detalle ? [o.reporteria.detalle] : [];
+  return o.reporteria;
+}
+
+/* ---------- Bloques comunes (reutilizados por entidades y periféricos) ---------- */
+function bloqueComunicacion(sk, obj) {
+  return `
+    <div class="field-block cli-sec">
+      <label class="field-label">¿Por dónde te comunicas con el cliente en este proceso?</label>
+      <p class="step-helper">Los canales que usas para hablar con el cliente en esta parte (pueden cambiar según el proceso: por ejemplo, prospección por WhatsApp y correo, pero negociación con llamadas y reuniones).</p>
+      <input type="text" data-cli-comunica="${sk}" value="${escapeAttr(obj.comunicacion || "")}" placeholder="Ej. WhatsApp y correo / llamadas y reuniones…">
+    </div>`;
+}
+function bloqueAutos(sk, obj) {
+  const a = obj.automatizacionesCliente || { activo: false, detalle: "" };
+  return `
+    <div class="field-block cli-sec">
+      <label class="chk-line"><input type="checkbox" data-cli-auto="${sk}" ${a.activo ? "checked" : ""}> Me gustaría automatizar algo en este proceso</label>
+      ${a.activo ? `
+        <p class="step-helper" style="margin-top:6px">Cuéntanos qué te gustaría que pase solo. Ej. recordatorios automáticos, crear tareas internas, enviar o recibir información de otro software. (Si involucra otro software, márcalo también en la conexión de abajo.)</p>
+        <textarea data-cli-auto-det="${sk}" rows="3" placeholder="Ej. Que al llegar a 'Propuesta' se cree una tarea para el supervisor y se envíe un recordatorio al asesor a los 2 días…">${escapeHtml(a.detalle || "")}</textarea>`
+      : `<p class="step-helper" style="margin-top:2px;font-size:12px">Márcalo si quieres recordatorios, tareas automáticas u otros automatismos aquí.</p>`}
+    </div>`;
+}
+function bloqueIntegracion(sk, obj) {
+  const integ = obj.integracion || { activo: false, detalle: "" };
+  return `
+    <div class="field-block cli-sec">
+      <label class="chk-line"><input type="checkbox" data-cli-integ="${sk}" ${integ.activo ? "checked" : ""}> Este proceso necesita conectarse con otro software</label>
+      ${integ.activo ? `
+        <div class="rep-field" style="margin-top:8px">
+          <label>¿Con cuál y para qué?</label>
+          <input type="text" data-cli-integ-det="${sk}" value="${escapeAttr(integ.detalle || "")}" placeholder="Ej. Con nuestro sistema de facturación, para traer las facturas…">
+        </div>` : `<p class="step-helper" style="margin-top:2px;font-size:12px">Márcalo solo si este proceso debe leer o enviar datos a otro sistema que ya usas.</p>`}
+    </div>`;
+}
+function bloqueEntregables(sk, obj) {
+  const e = obj.entregables || { activo: false, detalle: "" };
+  return `
+    <div class="field-block cli-sec">
+      <label class="chk-line"><input type="checkbox" data-cli-entregable="${sk}" ${e.activo ? "checked" : ""}> En este proceso se genera algún documento o entregable</label>
+      ${e.activo ? `
+        <p class="step-helper" style="margin-top:6px">Un documento que se arma o se entrega aquí (ej. contrato, cotización en PDF, acta). Bitrix24 puede generarlo e incluso gestionar su <b>firma</b>. Cuéntanos cuál y si necesita firma.</p>
+        <textarea data-cli-entregable-det="${sk}" rows="2" placeholder="Ej. Se genera un contrato en PDF que el cliente debe firmar…">${escapeHtml(e.detalle || "")}</textarea>`
+      : `<p class="step-helper" style="margin-top:2px;font-size:12px">Márcalo si aquí se produce un documento (con o sin firma).</p>`}
+    </div>`;
+}
+function bloqueMigracion(sk, obj, nota) {
+  const m = obj.migracion || { activo: false, detalle: "" };
+  return `
+    <div class="field-block cli-sec">
+      <label class="chk-line"><input type="checkbox" data-cli-migra="${sk}" ${m.activo ? "checked" : ""}> Necesito pasar información que ya tengo a Bitrix24</label>
+      ${m.activo ? `
+        <p class="step-helper" style="margin-top:6px">Datos que hoy están en otro lado (un Excel/CSV u otro sistema) y hay que importar al arranque. Cuéntanos qué y desde dónde.</p>
+        ${nota ? `<p class="cli-nota"><i class="ti ti-info-circle"></i> ${nota}</p>` : ""}
+        <textarea data-cli-migra-det="${sk}" rows="2" placeholder="Ej. Tenemos 2.000 clientes en un Excel que hay que subir…">${escapeHtml(m.detalle || "")}</textarea>`
+      : `<p class="step-helper" style="margin-top:2px;font-size:12px">Márcalo si hay que importar datos existentes (por ejemplo desde un Excel/CSV).</p>`}
+    </div>`;
+}
+function bloqueReporteria(sk, obj, key) {
+  const repObj = obj.reporteria || {};
+  const repActivo = !!repObj.activo;
+  const repItems = Array.isArray(repObj.items) ? repObj.items : (repObj.detalle ? [repObj.detalle] : [""]);
+  const ej = CLI_REP_EJ[key] || "Ej. Qué quieres medir y cómo verlo";
+  const repRows = repItems.map((v, i) => `
+    <div class="row-flex">
+      <input type="text" data-cli-rep-item="${sk}" data-cli-rep-idx="${i}" value="${escapeAttr(v)}" placeholder="${ej}">
+      <button class="icon-btn" data-cli-rep-del="${sk}|${i}"><i class="ti ti-x"></i></button>
+    </div>`).join("");
+  return `
+    <div class="field-block cli-sec">
+      <label class="chk-line"><input type="checkbox" data-cli-rep="${sk}" ${repActivo ? "checked" : ""}> Necesito reportes o indicadores sobre este proceso</label>
+      ${repActivo ? `
+        <p class="step-helper" style="margin-top:6px">¿Qué quieres que muestre el reporte y de qué manera? Puedes agregar varios.</p>
+        ${repRows}
+        <button class="add-btn" data-cli-rep-add="${sk}"><i class="ti ti-plus" style="margin-right:4px"></i>Agregar reporte</button>`
+      : `<p class="step-helper" style="margin-top:2px;font-size:12px">Márcalo si quieres tableros o reportes de este proceso.</p>`}
+    </div>`;
+}
+
+// Listeners de los bloques comunes (entidades y periféricos) por SCOPE:KEY.
+function attachCliComunes(container, state, onChange) {
+  container.querySelectorAll("[data-cli-comunica]").forEach((el) => el.addEventListener("input", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-comunica")); if (o) { o.comunicacion = e.target.value; onChange({ rerender: false }); }
+  }));
+  container.querySelectorAll("[data-cli-auto]").forEach((el) => el.addEventListener("change", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-auto")); if (o) { ensureAD(o, "automatizacionesCliente").activo = e.target.checked; onChange({ rerender: true }); }
+  }));
+  container.querySelectorAll("[data-cli-auto-det]").forEach((el) => el.addEventListener("input", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-auto-det")); if (o) { ensureAD(o, "automatizacionesCliente").detalle = e.target.value; onChange({ rerender: false }); }
+  }));
+  container.querySelectorAll("[data-cli-integ]").forEach((el) => el.addEventListener("change", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-integ")); if (o) { ensureAD(o, "integracion").activo = e.target.checked; onChange({ rerender: true }); }
+  }));
+  container.querySelectorAll("[data-cli-integ-det]").forEach((el) => el.addEventListener("input", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-integ-det")); if (o) { ensureAD(o, "integracion").detalle = e.target.value; onChange({ rerender: false }); }
+  }));
+  container.querySelectorAll("[data-cli-entregable]").forEach((el) => el.addEventListener("change", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-entregable")); if (o) { ensureAD(o, "entregables").activo = e.target.checked; onChange({ rerender: true }); }
+  }));
+  container.querySelectorAll("[data-cli-entregable-det]").forEach((el) => el.addEventListener("input", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-entregable-det")); if (o) { ensureAD(o, "entregables").detalle = e.target.value; onChange({ rerender: false }); }
+  }));
+  container.querySelectorAll("[data-cli-migra]").forEach((el) => el.addEventListener("change", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-migra")); if (o) { ensureAD(o, "migracion").activo = e.target.checked; onChange({ rerender: true }); }
+  }));
+  container.querySelectorAll("[data-cli-migra-det]").forEach((el) => el.addEventListener("input", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-migra-det")); if (o) { ensureAD(o, "migracion").detalle = e.target.value; onChange({ rerender: false }); }
+  }));
+  container.querySelectorAll("[data-cli-rep]").forEach((el) => el.addEventListener("change", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-rep")); if (!o) return;
+    const r = ensureRep(o); r.activo = e.target.checked; if (r.activo && r.items.length === 0) r.items = [""]; onChange({ rerender: true });
+  }));
+  container.querySelectorAll("[data-cli-rep-item]").forEach((el) => el.addEventListener("input", (e) => {
+    const o = cliTarget(state, el.getAttribute("data-cli-rep-item")); if (!o) return;
+    ensureRep(o).items[parseInt(el.getAttribute("data-cli-rep-idx"), 10)] = e.target.value; onChange({ rerender: false });
+  }));
+  container.querySelectorAll("[data-cli-rep-add]").forEach((el) => el.addEventListener("click", () => {
+    const o = cliTarget(state, el.getAttribute("data-cli-rep-add")); if (!o) return; ensureRep(o).items.push(""); onChange({ rerender: true });
+  }));
+  container.querySelectorAll("[data-cli-rep-del]").forEach((el) => el.addEventListener("click", () => {
+    const raw = el.getAttribute("data-cli-rep-del"); const i = raw.lastIndexOf("|");
+    const sk = raw.slice(0, i); const idx = parseInt(raw.slice(i + 1), 10);
+    const o = cliTarget(state, sk); if (!o) return; ensureRep(o).items.splice(idx, 1); onChange({ rerender: true });
+  }));
+}
+
+// "Mi proceso comercial está compuesto por…" (cliente): selección de procesos,
+// procesos periféricos, catálogo y pasarelas de pago.
 export function renderClienteProcSel(state) {
   if (!state.entidadesHabilitadas) state.entidadesHabilitadas = {};
+  if (!state.perifericos) state.perifericos = {};
+  if (!state.pasarelas) state.pasarelas = { stripe: false, paypal: false, mercadopago: false, otros: "" };
+
   const cards = ORDEN_ENTIDADES.map((key) => {
     const cfg = ENTIDADES[key];
     const oblig = cfg.obligatorio;
@@ -155,23 +318,69 @@ export function renderClienteProcSel(state) {
         ${marca}
       </div>`;
   }).join("");
+
+  const periCards = PERIFERICOS.map((p) => {
+    const on = !!(state.perifericos[p.key] && state.perifericos[p.key].on);
+    return `
+      <div class="cli-card ${on ? "on" : ""}" data-cli-peri="${p.key}">
+        <div class="cli-card-ico"><i class="ti ${p.icon}"></i></div>
+        <div class="cli-card-body">
+          <div class="cli-card-tit">${p.label}</div>
+          <div class="cli-card-desc">${escapeHtml(p.info || "")}</div>
+        </div>
+        <span class="cli-tick ${on ? "on" : ""}">${on ? '<i class="ti ti-check"></i>' : ""}</span>
+      </div>`;
+  }).join("");
+
+  const pas = state.pasarelas;
+  const pasChip = (k, label) => `<div class="canal-chip ${pas[k] ? "on" : ""}" data-cli-pas="${k}">${label}</div>`;
+  const pasarelasHtml = `
+    <div class="field-block cli-sec" style="border-top:1px solid #eee;margin-top:20px;padding-top:16px">
+      <label class="field-label"><i class="ti ti-credit-card"></i> ¿Quieres cobrar en línea? (pasarelas de pago)</label>
+      <p class="step-helper">Bitrix24 puede conectarse con pasarelas de pago para cobrar desde cotizaciones, facturas o tu tienda en línea. Marca las que usas o te interesen.</p>
+      <div class="canal-grid">
+        ${pasChip("stripe", "Stripe")}
+        ${pasChip("paypal", "PayPal")}
+        ${pasChip("mercadopago", "Mercado Pago")}
+      </div>
+      <input type="text" data-cli-pas-otros value="${escapeAttr(pas.otros || "")}" placeholder="¿Otra pasarela? escríbela aquí (ej. Culqi, Niubiz…)" style="margin-top:8px">
+    </div>`;
+
   return `
-    <p class="step-title">Tu proceso comercial</p>
-    <p class="step-helper">Tocá las partes de tu proceso de ventas que usás hoy. Cada una que marques aparece en el menú de la izquierda para que nos cuentes cómo funciona. Contacto, Compañías y Negociación son la base y van siempre.</p>
-    <div class="cli-cards">${cards}</div>`;
+    <p class="step-title">Mi proceso comercial está compuesto por…</p>
+    <p class="step-helper">Toca las partes de tu proceso de ventas que usas hoy. Cada una que marques aparece en el menú de la izquierda para que nos cuentes cómo funciona. Contacto, Compañías y Negociación son la base y van siempre.</p>
+    <div class="cli-cards">${cards}</div>
+
+    <p class="field-label" style="margin-top:22px"><i class="ti ti-circles-relation"></i> Procesos periféricos</p>
+    <p class="step-helper" style="margin-top:2px">Otros procesos que podemos sumar a tu CRM. Marca los que apliquen.</p>
+    <div class="cli-cards">${periCards}</div>
+
+    ${pasarelasHtml}`;
 }
 
 export function attachClienteProcSel(container, state, onChange) {
   if (!state.entidadesHabilitadas) state.entidadesHabilitadas = {};
+  if (!state.perifericos) state.perifericos = {};
+  if (!state.pasarelas) state.pasarelas = { stripe: false, paypal: false, mercadopago: false, otros: "" };
   container.querySelectorAll("[data-cli-entidad]").forEach((el) => el.addEventListener("click", () => {
     const k = el.getAttribute("data-cli-entidad");
     state.entidadesHabilitadas[k] = !state.entidadesHabilitadas[k];
     onChange({ rerender: true });
   }));
+  container.querySelectorAll("[data-cli-peri]").forEach((el) => el.addEventListener("click", () => {
+    const k = el.getAttribute("data-cli-peri");
+    if (!state.perifericos[k]) state.perifericos[k] = { on: false };
+    state.perifericos[k].on = !state.perifericos[k].on;
+    onChange({ rerender: true });
+  }));
+  container.querySelectorAll("[data-cli-pas]").forEach((el) => el.addEventListener("click", () => {
+    const k = el.getAttribute("data-cli-pas"); state.pasarelas[k] = !state.pasarelas[k]; onChange({ rerender: true });
+  }));
+  const pasOtros = container.querySelector("[data-cli-pas-otros]");
+  if (pasOtros) pasOtros.addEventListener("input", (e) => { state.pasarelas.otros = e.target.value; onChange({ rerender: false }); });
 }
 
-// Un subproceso (prospección, negociación, etc.) para el cliente: flujo, etapas,
-// campos que necesita, integración con otro software y reportería. Sin tiempos.
+// Un subproceso (prospección, negociación, etc.) para el cliente.
 export function renderClienteEntidad(state, key) {
   const cfg = ENTIDADES[key];
   if (cfg.type === "postventa") return renderPostventaForm(state.entidades[key]);
@@ -179,104 +388,238 @@ export function renderClienteEntidad(state, key) {
   const ent = state.entidades[key];
   const pipe = esPipeline ? pipeActivo(state, key) : ent;
   if (!Array.isArray(ent.camposPersonalizados)) ent.camposPersonalizados = [];
-  const integ = ent.integracion || { activo: false, detalle: "" };
-  const repObj = ent.reporteria || {};
-  const repActivo = !!repObj.activo;
-  const repItems = Array.isArray(repObj.items) ? repObj.items : (repObj.detalle ? [repObj.detalle] : [""]);
+  const sk = "ent:" + key;
+  const label = (CLI_PROC_LABEL[key] || cfg.label).toLowerCase();
+
+  const intro = CLI_ENT_INTRO[key] ? `<p class="step-helper">${CLI_ENT_INTRO[key]}</p>` : "";
 
   const flujo = `
     <div class="field-block">
       <label class="field-label">¿Cómo funciona este proceso?</label>
-      <p class="step-helper">Contanos con tus palabras cómo se maneja hoy, de principio a fin.</p>
+      <p class="step-helper">Cuéntanos con tus palabras cómo se maneja hoy, de principio a fin.</p>
       <textarea data-entity-text="${key}" data-entity-prop="flujo" rows="5" placeholder="Ej. Llega un interesado, lo registramos, lo contactamos y le hacemos seguimiento hasta cerrar o descartar…">${escapeHtml(pipe.flujo || "")}</textarea>
     </div>`;
+
+  // Varios flujos (pipelines) — solo para pipeline distinto de prospectos.
+  let pipesBar = "";
+  if (esPipeline && key !== "prospectos") {
+    const pipes = Array.isArray(ent.pipelines) ? ent.pipelines : [];
+    const pIdx = ent.pipelineActivo || 0;
+    const chips = pipes.map((p, i) => `
+      <div class="pipe-tab ${i === pIdx ? "active" : ""}" data-pipe-tab="${i}"><i class="ti ti-git-branch"></i> ${escapeHtml(p.nombre || ("Flujo " + (i + 1)))}</div>`).join("");
+    pipesBar = `
+      <div class="field-block cli-sec">
+        <label class="field-label">¿Manejas más de un flujo de ${label}?</label>
+        <p class="step-helper">Si vendes de varias maneras (por ejemplo, ventas al público y ventas a empresas), cada una puede tener sus propias etapas. Los datos que guardas (campos) son los mismos para todas.</p>
+        <div class="pipes-bar">${chips}<button class="pipe-add" data-pipe-add><i class="ti ti-plus"></i> Agregar flujo</button></div>
+        <div class="rep-field" style="margin-top:8px"><label>Nombre de este flujo</label>
+          <div class="row-flex"><input type="text" data-pipe-nombre value="${escapeAttr(pipe.nombre || "")}" placeholder="Ej. Ventas a empresas">${pipes.length > 1 ? '<button class="icon-btn" data-pipe-remove title="Quitar este flujo"><i class="ti ti-trash"></i></button>' : ""}</div>
+        </div>
+      </div>`;
+  }
 
   const etapas = esPipeline ? `
     <div class="field-block cli-sec">
       <label class="field-label">¿Qué etapas tiene este proceso?</label>
-      <p class="step-helper">Las fases por las que pasa (ej. Nuevo → Contactado → Propuesta → Ganado). Agregá las que correspondan.</p>
+      <p class="step-helper">${CLI_ETAPAS_INTRO[key] || "Las fases por las que pasa."} Están las etapas de avance (mientras progresa) y las de descarte (cuando no se concreta). Así se ve normalmente:</p>
+      ${renderExampleStages(key)}
       ${renderStageList(key, "etapasProgreso", "Etapas de avance", pipe.etapasProgreso, "et-progreso")}
       ${renderStageList(key, "etapasFallo", "Etapas de descarte (cuando no se concreta)", pipe.etapasFallo, "et-descarte")}
     </div>` : "";
 
   const campos = `
     <div class="field-block cli-sec">
-      <label class="field-label">¿Necesitás guardar algún dato especial?</label>
-      <p class="step-helper">Los datos básicos ya vienen en Bitrix24. Agregá acá solo los campos propios de tu negocio que quieras registrar (podés sumar varios).</p>
+      <label class="field-label">¿Necesitas guardar algún dato especial?</label>
+      <p class="step-helper">Los datos básicos ya vienen en Bitrix24. Agrega aquí solo los campos propios de tu negocio que quieras registrar (puedes sumar varios).</p>
       ${renderFieldList(key, ent.camposPersonalizados)}
     </div>`;
 
-  const integracion = `
-    <div class="field-block cli-sec">
-      <label class="chk-line"><input type="checkbox" data-cli-ent-integ="${key}" ${integ.activo ? "checked" : ""}> Este proceso necesita conectarse con otro software</label>
-      ${integ.activo ? `
-        <div class="rep-field" style="margin-top:8px">
-          <label>¿Con cuál y para qué?</label>
-          <input type="text" data-cli-ent-integ-det="${key}" value="${escapeAttr(integ.detalle || "")}" placeholder="Ej. Con nuestro sistema de facturación, para traer las facturas…">
-        </div>` : `<p class="step-helper" style="margin-top:2px;font-size:12px">Marcalo solo si este proceso debe leer o enviar datos a otro sistema que ya usás.</p>`}
-    </div>`;
-
-  const ej = CLI_REP_EJ[key] || "Ej. Qué querés medir y cómo verlo";
-  const repRows = repItems.map((v, i) => `
-    <div class="row-flex">
-      <input type="text" data-cli-rep-item="${key}" data-cli-rep-idx="${i}" value="${escapeAttr(v)}" placeholder="${ej}">
-      <button class="icon-btn" data-cli-rep-del="${key}|${i}"><i class="ti ti-x"></i></button>
-    </div>`).join("");
-  const reporteria = `
-    <div class="field-block cli-sec">
-      <label class="chk-line"><input type="checkbox" data-cli-ent-rep="${key}" ${repActivo ? "checked" : ""}> Necesito reportes o indicadores sobre este proceso</label>
-      ${repActivo ? `
-        <p class="step-helper" style="margin-top:6px">¿Qué querés que muestre el reporte y de qué manera? Podés agregar varios.</p>
-        ${repRows}
-        <button class="add-btn" data-cli-rep-add="${key}"><i class="ti ti-plus" style="margin-right:4px"></i>Agregar reporte</button>`
-      : `<p class="step-helper" style="margin-top:2px;font-size:12px">Marcalo si querés tableros o reportes de este proceso.</p>`}
-    </div>`;
+  const notaMigra = key === "negociaciones"
+    ? "Para migrar negociaciones, lo ideal es migrar también sus contactos y compañías para no perder la relación."
+    : "";
 
   return `
     <p class="step-title">${CLI_PROC_LABEL[key] || cfg.label}</p>
+    ${intro}
     ${flujo}
+    ${pipesBar}
     ${etapas}
     ${campos}
-    ${integracion}
-    ${reporteria}`;
+    ${bloqueComunicacion(sk, ent)}
+    ${bloqueAutos(sk, ent)}
+    ${bloqueIntegracion(sk, ent)}
+    ${bloqueEntregables(sk, ent)}
+    ${bloqueMigracion(sk, ent, notaMigra)}
+    ${bloqueReporteria(sk, ent, key)}`;
 }
 
-// Listeners del subproceso cliente: reusa flujo/etapas/campos del dev (defensivo)
-// y agrega integración y reportería.
+// Listeners del subproceso cliente: reusa flujo/etapas/campos/pipelines del dev
+// (defensivo) y agrega los bloques comunes.
 export function attachClienteEntidad(container, state, onChange) {
   attachProcesoComercialListeners(container, state, onChange);
-  const setEnt = (key, prop, val) => {
-    const e = state.entidades[key];
-    if (!e[prop] || typeof e[prop] !== "object") e[prop] = { activo: false, detalle: "" };
-    e[prop][val.k] = val.v;
-  };
-  container.querySelectorAll("[data-cli-ent-integ]").forEach((el) => el.addEventListener("change", (e) => {
-    setEnt(el.getAttribute("data-cli-ent-integ"), "integracion", { k: "activo", v: e.target.checked }); onChange({ rerender: true });
+  attachCliComunes(container, state, onChange);
+}
+
+/* ============================================================
+   PROCESOS PERIFÉRICOS (solo cliente) — cobranza, aprobación crediticia,
+   e-commerce y catálogo. Se guardan en state.perifericos[key].
+   ============================================================ */
+
+// Lista simple de texto (etapas / campos) para periféricos.
+function renderListaSimple(sk, attr, arr, label, helper, ph) {
+  const rows = (arr || []).map((v, i) => `
+    <div class="row-flex">
+      <input type="text" data-cli-peri-list="${sk}|${attr}" data-cli-peri-idx="${i}" value="${escapeAttr(v)}" placeholder="${ph}">
+      <button class="icon-btn" data-cli-peri-del="${sk}|${attr}|${i}"><i class="ti ti-x"></i></button>
+    </div>`).join("");
+  return `
+    <div class="field-block cli-sec">
+      <label class="field-label">${label}</label>
+      ${helper ? `<p class="step-helper">${helper}</p>` : ""}
+      ${rows}
+      <button class="add-btn" data-cli-peri-add="${sk}|${attr}"><i class="ti ti-plus" style="margin-right:4px"></i>Agregar</button>
+    </div>`;
+}
+
+// Periférico genérico (cobranza / aprobación crediticia).
+export function renderClientePeriferico(state, key) {
+  if (!state.perifericos) state.perifericos = {};
+  if (!state.perifericos[key]) state.perifericos[key] = {};
+  const p = state.perifericos[key];
+  if (!Array.isArray(p.etapas)) p.etapas = [];
+  if (!Array.isArray(p.campos)) p.campos = [];
+  const sk = "peri:" + key;
+  const label = (PERI_LABEL[key] || "Proceso").toLowerCase();
+
+  return `
+    <p class="step-title">${PERI_LABEL[key] || "Proceso"}</p>
+    <p class="step-helper">Cuéntanos cómo es tu proceso de ${label}; nuestro equipo lo configura en Bitrix24.</p>
+    <div class="field-block">
+      <label class="field-label">¿Cuál es el objetivo de este proceso?</label>
+      <textarea data-cli-peri-txt="${sk}|objetivo" rows="2" placeholder="Ej. Asegurar que todas las ventas a crédito se cobren a tiempo…">${escapeHtml(p.objetivo || "")}</textarea>
+    </div>
+    <div class="field-block">
+      <label class="field-label">¿Cómo funciona hoy, de principio a fin?</label>
+      <textarea data-cli-peri-txt="${sk}|flujo" rows="4" placeholder="Describe el proceso con tus palabras…">${escapeHtml(p.flujo || "")}</textarea>
+    </div>
+    ${renderListaSimple(sk, "etapas", p.etapas, "¿Qué etapas tiene?", "Las fases por las que pasa (ej. Pendiente → Recordatorio enviado → Cobrado / Incobrable).", "Ej. Pendiente de cobro")}
+    ${renderListaSimple(sk, "campos", p.campos, "¿Necesitas guardar algún dato especial?", "Solo los datos propios de tu negocio (los básicos ya vienen en Bitrix24).", "Ej. Fecha de vencimiento")}
+    ${bloqueComunicacion(sk, p)}
+    ${bloqueAutos(sk, p)}
+    ${bloqueIntegracion(sk, p)}
+    ${bloqueEntregables(sk, p)}
+    ${bloqueMigracion(sk, p, "")}
+    ${bloqueReporteria(sk, p, key)}`;
+}
+
+// E-commerce (cliente): tienda externa o nueva, ventas desde el chat, integración.
+export function renderClienteEcommerce(state) {
+  if (!state.perifericos) state.perifericos = {};
+  if (!state.perifericos.ecommerce) state.perifericos.ecommerce = {};
+  const e = state.perifericos.ecommerce;
+  const sk = "peri:ecommerce";
+  const modo = e.modo || "";
+  const opt = (val, tit, desc) => `
+    <label class="cli-opt ${modo === val ? "on" : ""}">
+      <input type="radio" name="ecom-modo" data-cli-ecom-modo="${val}" ${modo === val ? "checked" : ""}>
+      <span><b>${tit}</b><br><span class="step-helper">${desc}</span></span>
+    </label>`;
+
+  return `
+    <p class="step-title">E-commerce / Tienda en línea</p>
+    <p class="step-helper">Cuéntanos cómo quieres vender en línea. Bitrix24 puede conectarse con una tienda que ya tengas o crear una nueva.</p>
+
+    <div class="field-block">
+      <label class="field-label">¿Qué prefieres?</label>
+      ${opt("externa", "Ya tengo una tienda en línea", "Quiero vincular mi tienda actual (ej. Shopify, WooCommerce, etc.) con Bitrix24.")}
+      ${opt("nueva", "Quiero crear una tienda nueva", "Crear una tienda con lo que ofrece Bitrix24.")}
+    </div>
+
+    ${modo === "externa" ? `
+      <div class="field-block">
+        <label class="field-label">¿Qué tienda tienes y qué te gustaría sincronizar?</label>
+        <textarea data-cli-ecom-tienda rows="3" placeholder="Ej. Tengo WooCommerce y quiero que los pedidos entren como negociaciones en Bitrix24…">${escapeHtml(e.tiendaExterna || "")}</textarea>
+      </div>` : ""}
+    ${modo === "nueva" ? `
+      <div class="field-block">
+        <label class="field-label">Cuéntanos qué te gustaría vender y cómo</label>
+        <textarea data-cli-ecom-detalle rows="3" placeholder="Ej. Un catálogo de 50 productos con pago en línea…">${escapeHtml(e.detalle || "")}</textarea>
+      </div>` : ""}
+
+    <div class="field-block cli-sec">
+      <label class="chk-line"><input type="checkbox" data-cli-ecom-chat ${e.ventasChat ? "checked" : ""}> Me interesan las ventas desde el chat</label>
+      <p class="cli-nota"><i class="ti ti-info-circle"></i> Las <b>ventas desde el chat</b> permiten cobrarle al cliente dentro de la misma conversación (WhatsApp, web, redes): le envías un enlace o botón de pago y cierra la compra sin salir del chat. Para cobrar en línea se vinculan pasarelas de pago (las eliges en "Mi proceso comercial está compuesto por…").</p>
+    </div>
+
+    ${bloqueIntegracion(sk, e)}`;
+}
+
+// Catálogo comercial (cliente): inventario externo a integrar o dentro de Bitrix24.
+export function renderClienteCatalogo(state) {
+  if (!state.perifericos) state.perifericos = {};
+  if (!state.perifericos.catalogo) state.perifericos.catalogo = {};
+  const c = state.perifericos.catalogo;
+  const modo = c.modo || "";
+  const opt = (val, tit, desc) => `
+    <label class="cli-opt ${modo === val ? "on" : ""}">
+      <input type="radio" name="cat-modo" data-cli-cat-modo="${val}" ${modo === val ? "checked" : ""}>
+      <span><b>${tit}</b><br><span class="step-helper">${desc}</span></span>
+    </label>`;
+  return `
+    <p class="step-title">Catálogo de productos</p>
+    <p class="step-helper">¿Dónde viven tus productos e inventario? Bitrix24 puede guardarlos o conectarse con el sistema que ya usas.</p>
+    <div class="field-block">
+      <label class="field-label">¿Cómo quieres manejar tu catálogo?</label>
+      ${opt("interno", "Dentro de Bitrix24", "Quiero cargar y gestionar mis productos directamente en Bitrix24.")}
+      ${opt("externo", "Lo tengo fuera y quiero integrarlo", "Mi inventario está en otro sistema (ERP, tienda, Excel) y quiero conectarlo con Bitrix24.")}
+    </div>
+    <div class="field-block">
+      <label class="field-label">Cuéntanos un poco más</label>
+      <textarea data-cli-cat-detalle rows="3" placeholder="Ej. Tenemos 800 productos en un ERP y queremos que se sincronicen con Bitrix24…">${escapeHtml(c.detalle || "")}</textarea>
+    </div>`;
+}
+
+// Listeners de los periféricos (genéricos, e-commerce, catálogo).
+export function attachClientePeriferico(container, state, onChange) {
+  attachCliComunes(container, state, onChange);
+  if (!state.perifericos) state.perifericos = {};
+  const periOf = (sk) => { const key = sk.split(":")[1]; if (!state.perifericos[key]) state.perifericos[key] = {}; return state.perifericos[key]; };
+
+  container.querySelectorAll("[data-cli-peri-txt]").forEach((el) => el.addEventListener("input", (e) => {
+    const [sk, prop] = el.getAttribute("data-cli-peri-txt").split("|");
+    periOf(sk)[prop] = e.target.value; onChange({ rerender: false });
   }));
-  container.querySelectorAll("[data-cli-ent-integ-det]").forEach((el) => el.addEventListener("input", (e) => {
-    setEnt(el.getAttribute("data-cli-ent-integ-det"), "integracion", { k: "detalle", v: e.target.value }); onChange({ rerender: false });
+  container.querySelectorAll("[data-cli-peri-list]").forEach((el) => el.addEventListener("input", (e) => {
+    const [sk, attr] = el.getAttribute("data-cli-peri-list").split("|");
+    const o = periOf(sk); if (!Array.isArray(o[attr])) o[attr] = [];
+    o[attr][parseInt(el.getAttribute("data-cli-peri-idx"), 10)] = e.target.value; onChange({ rerender: false });
   }));
-  // Reportería: activación + lista múltiple de reportes.
-  const repEnsure = (key) => {
-    const e = state.entidades[key];
-    if (!e.reporteria || typeof e.reporteria !== "object") e.reporteria = { activo: false, items: [] };
-    if (!Array.isArray(e.reporteria.items)) e.reporteria.items = e.reporteria.detalle ? [e.reporteria.detalle] : [];
-    return e.reporteria;
-  };
-  container.querySelectorAll("[data-cli-ent-rep]").forEach((el) => el.addEventListener("change", (e) => {
-    const r = repEnsure(el.getAttribute("data-cli-ent-rep")); r.activo = e.target.checked;
-    if (r.activo && r.items.length === 0) r.items = [""];
-    onChange({ rerender: true });
+  container.querySelectorAll("[data-cli-peri-add]").forEach((el) => el.addEventListener("click", () => {
+    const [sk, attr] = el.getAttribute("data-cli-peri-add").split("|");
+    const o = periOf(sk); if (!Array.isArray(o[attr])) o[attr] = []; o[attr].push(""); onChange({ rerender: true });
   }));
-  container.querySelectorAll("[data-cli-rep-item]").forEach((el) => el.addEventListener("input", (e) => {
-    const r = repEnsure(el.getAttribute("data-cli-rep-item")); r.items[parseInt(el.getAttribute("data-cli-rep-idx"), 10)] = e.target.value; onChange({ rerender: false });
+  container.querySelectorAll("[data-cli-peri-del]").forEach((el) => el.addEventListener("click", () => {
+    const [sk, attr, i] = el.getAttribute("data-cli-peri-del").split("|");
+    const o = periOf(sk); if (Array.isArray(o[attr])) o[attr].splice(parseInt(i, 10), 1); onChange({ rerender: true });
   }));
-  container.querySelectorAll("[data-cli-rep-add]").forEach((el) => el.addEventListener("click", () => {
-    repEnsure(el.getAttribute("data-cli-rep-add")).items.push(""); onChange({ rerender: true });
+
+  // E-commerce
+  container.querySelectorAll("[data-cli-ecom-modo]").forEach((el) => el.addEventListener("change", () => {
+    const e = periOf("peri:ecommerce"); e.modo = el.getAttribute("data-cli-ecom-modo"); onChange({ rerender: true });
   }));
-  container.querySelectorAll("[data-cli-rep-del]").forEach((el) => el.addEventListener("click", () => {
-    const [k, i] = el.getAttribute("data-cli-rep-del").split("|"); repEnsure(k).items.splice(parseInt(i, 10), 1); onChange({ rerender: true });
+  const ecomT = container.querySelector("[data-cli-ecom-tienda]");
+  if (ecomT) ecomT.addEventListener("input", (e) => { periOf("peri:ecommerce").tiendaExterna = e.target.value; onChange({ rerender: false }); });
+  const ecomD = container.querySelector("[data-cli-ecom-detalle]");
+  if (ecomD) ecomD.addEventListener("input", (e) => { periOf("peri:ecommerce").detalle = e.target.value; onChange({ rerender: false }); });
+  const ecomC = container.querySelector("[data-cli-ecom-chat]");
+  if (ecomC) ecomC.addEventListener("change", (e) => { periOf("peri:ecommerce").ventasChat = e.target.checked; onChange({ rerender: false }); });
+
+  // Catálogo
+  container.querySelectorAll("[data-cli-cat-modo]").forEach((el) => el.addEventListener("change", () => {
+    const c = periOf("peri:catalogo"); c.modo = el.getAttribute("data-cli-cat-modo"); onChange({ rerender: true });
   }));
+  const catD = container.querySelector("[data-cli-cat-detalle]");
+  if (catD) catD.addEventListener("input", (e) => { periOf("peri:catalogo").detalle = e.target.value; onChange({ rerender: false }); });
 }
 
 export function renderEntityForm(state, key) {

@@ -60,6 +60,22 @@ export const ENTIDADES = {
 // Orden en que aparecen las pestañas dentro de "Proceso Comercial"
 export const ORDEN_ENTIDADES = ["prospectos", "negociaciones", "contactos", "companias", "cotizaciones", "facturas", "postventa"];
 
+// Procesos periféricos — SOLO en el formulario del cliente. No son entidades del
+// iCINE; se guardan en state.perifericos y el desarrollador los traduce luego.
+export const PERIFERICOS = [
+  { key: "cobranza", label: "Cobranza", icon: "ti-cash", tipo: "generico",
+    info: "Seguimiento de los pagos pendientes de tus clientes hasta que se cobran." },
+  { key: "aprobacion", label: "Aprobación crediticia", icon: "ti-user-check", tipo: "generico",
+    info: "Evaluar y aprobar (o rechazar) crédito a un cliente antes de venderle." },
+  { key: "ecommerce", label: "E-commerce / Tienda en línea", icon: "ti-shopping-cart", tipo: "ecommerce",
+    info: "Vender en línea y conectar tu tienda con Bitrix24." },
+  { key: "catalogo", label: "Catálogo de productos", icon: "ti-package", tipo: "catalogo",
+    info: "Tus productos e inventario dentro o fuera de Bitrix24." }
+];
+export const PERI_LABEL = Object.fromEntries(PERIFERICOS.map((p) => [p.key, p.label]));
+export const PERI_ICON = Object.fromEntries(PERIFERICOS.map((p) => [p.key, p.icon]));
+export const PERI_TIPO = Object.fromEntries(PERIFERICOS.map((p) => [p.key, p.tipo]));
+
 // Plataformas/canales donde puede correr el flujo del chatbot (módulo Chatbot).
 export const PLATAFORMAS_CHATBOT = [
   "WhatsApp (vía Wazzup)",

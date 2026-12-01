@@ -4,7 +4,7 @@
 // Al entrar a un macroproceso se despliega: a) Configuración general,
 // b) Equipo y estructura, c) Macro Procesos (los subprocesos). Cada subproceso
 // abre su propio bloque. Navegación por clave; las pestañas se acceden con un clic.
-import { ENTIDADES, ORDEN_ENTIDADES } from "../data/config.js";
+import { ENTIDADES, ORDEN_ENTIDADES, PERIFERICOS, PERI_LABEL, PERI_ICON } from "../data/config.js";
 
 const PROC_LABEL = {
   prospectos: "Prospección",
@@ -57,12 +57,21 @@ export function getArbol(state, opts = {}) {
     // c) Macro Procesos (subprocesos)
     if (d.captacion) nodes.push({ key: "captacion", label: "Marketing (captación)", icon: "ti-antenna", area: "comercial", child: true });
     if (d.proceso) {
-      nodes.push({ key: "proc-sel", label: "Procesos comerciales", icon: "ti-sitemap", area: "comercial", child: true });
+      nodes.push({ key: "proc-sel", label: modoCliente ? "Mi proceso comercial" : "Procesos comerciales", icon: "ti-sitemap", area: "comercial", child: true });
       ORDEN_ENTIDADES.forEach((k) => {
         if (entidadHabilitada(state, k)) {
           nodes.push({ key: "proc:" + k, label: PROC_LABEL[k] || ENTIDADES[k].label, icon: ENTIDADES[k].icon, area: "comercial", proc: k, child: true, sub: true });
         }
       });
+      // Procesos periféricos — solo en el formulario del cliente.
+      if (modoCliente) {
+        const peri = (state && state.perifericos) || {};
+        PERIFERICOS.forEach((p) => {
+          if (peri[p.key] && peri[p.key].on) {
+            nodes.push({ key: "peri:" + p.key, label: PERI_LABEL[p.key], icon: PERI_ICON[p.key], area: "comercial", peri: p.key, child: true, sub: true });
+          }
+        });
+      }
     }
   }
 

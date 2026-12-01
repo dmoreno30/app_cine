@@ -221,6 +221,16 @@ export function defaultState() {
     },
     entidadesHabilitadas,
     entidades,
+    // Procesos periféricos (SOLO formulario cliente). No forman parte de las
+    // entidades del iCINE; son notas que el desarrollador traduce luego.
+    perifericos: {
+      cobranza:   { on: false, objetivo: "", flujo: "", etapas: [], campos: [], integracion: { activo: false, detalle: "" }, migracion: { activo: false, detalle: "" }, comunicacion: "", reporteria: { activo: false, items: [] } },
+      aprobacion: { on: false, objetivo: "", flujo: "", etapas: [], campos: [], integracion: { activo: false, detalle: "" }, migracion: { activo: false, detalle: "" }, comunicacion: "", reporteria: { activo: false, items: [] } },
+      ecommerce:  { on: false, modo: "", tiendaExterna: "", ventasChat: false, detalle: "", integracion: { activo: false, detalle: "" } },
+      catalogo:   { on: false, modo: "", detalle: "" }
+    },
+    // Pasarelas de pago de interés (SOLO formulario cliente).
+    pasarelas: { stripe: false, paypal: false, mercadopago: false, otros: "" },
     reporteria: {
       descripcionReportes: "",  // qué se creará en los reportes (general)
       datasets: [],  // [{ descripcion, tiempo }] — múltiples datasets con su tiempo

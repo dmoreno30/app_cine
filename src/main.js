@@ -11,7 +11,8 @@ import { renderClienteApp, attachClienteApp } from "./steps/clienteAppStep.js";
 import { renderClienteModulo, attachClienteModulo, renderClienteRoles, attachClienteRoles } from "./steps/clienteSimpleStep.js";
 import { renderSeleccionStep, attachSeleccionListeners } from "./steps/seleccionStep.js";
 import { renderCaptacionStep, attachCaptacionListeners } from "./steps/captacionStep.js";
-import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM, renderClienteProcSel, renderClienteEntidad, attachClienteProcSel, attachClienteEntidad } from "./steps/procesoComercialStep.js";
+import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM, renderClienteProcSel, renderClienteEntidad, attachClienteProcSel, attachClienteEntidad, renderClientePeriferico, renderClienteEcommerce, renderClienteCatalogo, attachClientePeriferico } from "./steps/procesoComercialStep.js";
+import { PERI_TIPO } from "./data/config.js";
 import { renderReporteriaStep, attachReporteriaListeners } from "./steps/reporteriaStep.js";
 import { renderChatbotStep, attachChatbotListeners } from "./steps/chatbotStep.js";
 import { renderRRHHStep, attachRRHHListeners } from "./steps/rrhhStep.js";
@@ -70,6 +71,12 @@ function normalizar(s) {
     },
     entidadesHabilitadas: { ...base.entidadesHabilitadas, ...(s.entidadesHabilitadas || {}) },
     entidades: { ...base.entidades, ...(s.entidades || {}) },
+    perifericos: (() => {
+      const bp = base.perifericos, sp = s.perifericos || {};
+      const mergeObj = (k) => ({ ...bp[k], ...(sp[k] || {}) });
+      return { cobranza: mergeObj("cobranza"), aprobacion: mergeObj("aprobacion"), ecommerce: mergeObj("ecommerce"), catalogo: mergeObj("catalogo") };
+    })(),
+    pasarelas: { ...base.pasarelas, ...(s.pasarelas || {}) },
     reporteria: {
       descripcionReportes: (s.reporteria || {}).descripcionReportes || "",
       datasets: Array.isArray((s.reporteria || {}).datasets) ? s.reporteria.datasets : (((s.reporteria || {}).dataset || "").trim() ? [{ descripcion: s.reporteria.dataset, tiempo: "" }] : base.reporteria.datasets),
@@ -389,6 +396,7 @@ function render() {
   const node = nodes[nodeIdx];
   const stepKey = node.key;
   const entityKey = node.proc || null;   // para nodos de macroproceso (proc:<entidad>)
+  const periKey = node.peri || null;     // para nodos periféricos (peri:<clave>, solo cliente)
 
   let bodyHtml = "";
   if (stepKey === "cliente-datos") bodyHtml = modoCliente ? renderClienteEmpresa(state) : renderDatosCliente(state);
@@ -397,6 +405,12 @@ function render() {
   else if (stepKey === "equipo") bodyHtml = modoCliente ? renderClienteRoles(state) : renderRolesCRM(state);
   else if (stepKey === "captacion") bodyHtml = modoCliente ? renderClienteCaptacion(state) : renderCaptacionStep(state);
   else if (stepKey === "proc-sel") bodyHtml = modoCliente ? renderClienteProcSel(state) : renderProcSel(state);
+  else if (periKey) {
+    const tipo = PERI_TIPO[periKey];
+    if (tipo === "ecommerce") bodyHtml = renderClienteEcommerce(state);
+    else if (tipo === "catalogo") bodyHtml = renderClienteCatalogo(state);
+    else bodyHtml = renderClientePeriferico(state, periKey);
+  }
   else if (entityKey) { prepararEntidad(entityKey); bodyHtml = modoCliente ? renderClienteEntidad(state, entityKey) : renderEntityForm(state, entityKey); }
   else if (stepKey === "reporteria") bodyHtml = modoCliente ? renderClienteModulo(state, "reporteria") : renderReporteriaStep(state);
   else if (stepKey === "chatbot") bodyHtml = modoCliente ? renderClienteModulo(state, "chatbot") : renderChatbotStep(state);
@@ -517,6 +531,7 @@ function render() {
   if (stepKey === "cliente-datos") { if (modoCliente) attachClienteEmpresa(card, state, onChange); else attachNEListeners(card, state, onChange); }
   else if (stepKey === "com-config") { if (modoCliente) attachClienteConfigComercial(card, state, onChange); else attachNEListeners(card, state, onChange); }
   else if (stepKey === "seleccion") attachSeleccionListeners(card, state, onChange);
+  else if (periKey) attachClientePeriferico(card, state, onChange);
   else if (entityKey) { if (modoCliente) attachClienteEntidad(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
   else if (stepKey === "proc-sel") { if (modoCliente) attachClienteProcSel(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
   else if (stepKey === "equipo") { if (modoCliente) attachClienteRoles(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
