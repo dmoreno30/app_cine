@@ -124,6 +124,17 @@ const CLI_PROC_LABEL = {
   companias: "Gestión de Compañías", cotizaciones: "Cotización", facturas: "Facturación", postventa: "Post-venta"
 };
 
+// Ejemplo de reporte adaptado a cada proceso (placeholder del campo de reportería).
+const CLI_REP_EJ = {
+  prospectos: "Ej. Cuántos prospectos entran por mes y cuántos se califican",
+  negociaciones: "Ej. Oportunidades ganadas vs. perdidas y monto en el pipeline",
+  contactos: "Ej. Contactos nuevos por origen o por responsable",
+  companias: "Ej. Compañías por industria, tamaño o ubicación",
+  cotizaciones: "Ej. Cotizaciones enviadas vs. aceptadas y monto promedio",
+  facturas: "Ej. Facturación por mes y facturas pendientes de cobro",
+  postventa: "Ej. Tickets de soporte por mes y tiempo de resolución"
+};
+
 // "Procesos comerciales" (cliente): selección simple y clara de qué usa.
 export function renderClienteProcSel(state) {
   if (!state.entidadesHabilitadas) state.entidadesHabilitadas = {};
@@ -169,7 +180,9 @@ export function renderClienteEntidad(state, key) {
   const pipe = esPipeline ? pipeActivo(state, key) : ent;
   if (!Array.isArray(ent.camposPersonalizados)) ent.camposPersonalizados = [];
   const integ = ent.integracion || { activo: false, detalle: "" };
-  const rep = ent.reporteria || { activo: false, detalle: "" };
+  const repObj = ent.reporteria || {};
+  const repActivo = !!repObj.activo;
+  const repItems = Array.isArray(repObj.items) ? repObj.items : (repObj.detalle ? [repObj.detalle] : [""]);
 
   const flujo = `
     <div class="field-block">
@@ -203,14 +216,20 @@ export function renderClienteEntidad(state, key) {
         </div>` : `<p class="step-helper" style="margin-top:2px;font-size:12px">Marcalo solo si este proceso debe leer o enviar datos a otro sistema que ya usás.</p>`}
     </div>`;
 
+  const ej = CLI_REP_EJ[key] || "Ej. Qué querés medir y cómo verlo";
+  const repRows = repItems.map((v, i) => `
+    <div class="row-flex">
+      <input type="text" data-cli-rep-item="${key}" data-cli-rep-idx="${i}" value="${escapeAttr(v)}" placeholder="${ej}">
+      <button class="icon-btn" data-cli-rep-del="${key}|${i}"><i class="ti ti-x"></i></button>
+    </div>`).join("");
   const reporteria = `
     <div class="field-block cli-sec">
-      <label class="chk-line"><input type="checkbox" data-cli-ent-rep="${key}" ${rep.activo ? "checked" : ""}> Necesito reportes o indicadores sobre este proceso</label>
-      ${rep.activo ? `
-        <div class="rep-field" style="margin-top:8px">
-          <label>¿Qué te gustaría medir o ver?</label>
-          <input type="text" data-cli-ent-rep-det="${key}" value="${escapeAttr(rep.detalle || "")}" placeholder="Ej. Cuántos prospectos entran por mes y cuántos se convierten…">
-        </div>` : `<p class="step-helper" style="margin-top:2px;font-size:12px">Marcalo si querés tableros o reportes de este proceso.</p>`}
+      <label class="chk-line"><input type="checkbox" data-cli-ent-rep="${key}" ${repActivo ? "checked" : ""}> Necesito reportes o indicadores sobre este proceso</label>
+      ${repActivo ? `
+        <p class="step-helper" style="margin-top:6px">¿Qué querés que muestre el reporte y de qué manera? Podés agregar varios.</p>
+        ${repRows}
+        <button class="add-btn" data-cli-rep-add="${key}"><i class="ti ti-plus" style="margin-right:4px"></i>Agregar reporte</button>`
+      : `<p class="step-helper" style="margin-top:2px;font-size:12px">Marcalo si querés tableros o reportes de este proceso.</p>`}
     </div>`;
 
   return `
@@ -237,11 +256,26 @@ export function attachClienteEntidad(container, state, onChange) {
   container.querySelectorAll("[data-cli-ent-integ-det]").forEach((el) => el.addEventListener("input", (e) => {
     setEnt(el.getAttribute("data-cli-ent-integ-det"), "integracion", { k: "detalle", v: e.target.value }); onChange({ rerender: false });
   }));
+  // Reportería: activación + lista múltiple de reportes.
+  const repEnsure = (key) => {
+    const e = state.entidades[key];
+    if (!e.reporteria || typeof e.reporteria !== "object") e.reporteria = { activo: false, items: [] };
+    if (!Array.isArray(e.reporteria.items)) e.reporteria.items = e.reporteria.detalle ? [e.reporteria.detalle] : [];
+    return e.reporteria;
+  };
   container.querySelectorAll("[data-cli-ent-rep]").forEach((el) => el.addEventListener("change", (e) => {
-    setEnt(el.getAttribute("data-cli-ent-rep"), "reporteria", { k: "activo", v: e.target.checked }); onChange({ rerender: true });
+    const r = repEnsure(el.getAttribute("data-cli-ent-rep")); r.activo = e.target.checked;
+    if (r.activo && r.items.length === 0) r.items = [""];
+    onChange({ rerender: true });
   }));
-  container.querySelectorAll("[data-cli-ent-rep-det]").forEach((el) => el.addEventListener("input", (e) => {
-    setEnt(el.getAttribute("data-cli-ent-rep-det"), "reporteria", { k: "detalle", v: e.target.value }); onChange({ rerender: false });
+  container.querySelectorAll("[data-cli-rep-item]").forEach((el) => el.addEventListener("input", (e) => {
+    const r = repEnsure(el.getAttribute("data-cli-rep-item")); r.items[parseInt(el.getAttribute("data-cli-rep-idx"), 10)] = e.target.value; onChange({ rerender: false });
+  }));
+  container.querySelectorAll("[data-cli-rep-add]").forEach((el) => el.addEventListener("click", () => {
+    repEnsure(el.getAttribute("data-cli-rep-add")).items.push(""); onChange({ rerender: true });
+  }));
+  container.querySelectorAll("[data-cli-rep-del]").forEach((el) => el.addEventListener("click", () => {
+    const [k, i] = el.getAttribute("data-cli-rep-del").split("|"); repEnsure(k).items.splice(parseInt(i, 10), 1); onChange({ rerender: true });
   }));
 }
 

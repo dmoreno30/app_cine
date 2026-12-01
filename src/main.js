@@ -4,7 +4,7 @@ import { getArbol, renderArbol } from "./components/tree.js";
 import { HELP, helpBar, initHelp } from "./components/help.js";
 import { renderHeader } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
-import { renderDatosCliente, renderConfigComercial, attachNEListeners } from "./steps/neStep.js";
+import { renderDatosCliente, renderConfigComercial, attachNEListeners, renderClienteConfigComercial, attachClienteConfigComercial } from "./steps/neStep.js";
 import { renderClienteEmpresa, attachClienteEmpresa } from "./steps/clienteEmpresaStep.js";
 import { renderClienteCaptacion, attachClienteCaptacion } from "./steps/clienteCaptacionStep.js";
 import { renderClienteApp, attachClienteApp } from "./steps/clienteAppStep.js";
@@ -391,7 +391,7 @@ function render() {
 
   let bodyHtml = "";
   if (stepKey === "cliente-datos") bodyHtml = modoCliente ? renderClienteEmpresa(state) : renderDatosCliente(state);
-  else if (stepKey === "com-config") bodyHtml = renderConfigComercial(state);
+  else if (stepKey === "com-config") bodyHtml = modoCliente ? renderClienteConfigComercial(state) : renderConfigComercial(state);
   else if (stepKey === "seleccion") bodyHtml = renderSeleccionStep(state, modoCliente);
   else if (stepKey === "equipo") bodyHtml = renderRolesCRM(state);
   else if (stepKey === "captacion") bodyHtml = modoCliente ? renderClienteCaptacion(state) : renderCaptacionStep(state);
@@ -514,7 +514,7 @@ function render() {
 
   const card = app.querySelector(".card");
   if (stepKey === "cliente-datos") { if (modoCliente) attachClienteEmpresa(card, state, onChange); else attachNEListeners(card, state, onChange); }
-  else if (stepKey === "com-config") attachNEListeners(card, state, onChange);
+  else if (stepKey === "com-config") { if (modoCliente) attachClienteConfigComercial(card, state, onChange); else attachNEListeners(card, state, onChange); }
   else if (stepKey === "seleccion") attachSeleccionListeners(card, state, onChange);
   else if (entityKey) { if (modoCliente) attachClienteEntidad(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
   else if (stepKey === "proc-sel") { if (modoCliente) attachClienteProcSel(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }

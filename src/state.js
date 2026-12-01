@@ -129,6 +129,9 @@ export function defaultState() {
       unidadesMedida: "",
       direccion: "",
       cantidadEmpleados: "",
+      origenes: [],                // (comercial) canales por donde ingresan los clientes
+      tiposContacto: [],           // (comercial) tipos de contacto que maneja
+      tiposCompania: [],           // (comercial) tipos de compañía que maneja
       faseDos: "",                 // Fuera del alcance / Versión 2
       recomendacionInstancia: "",  // ¿la instancia alcanza o requiere upgrade?
       webService: ""               // Infraestructura / Web Services (basic/standard/advance)
