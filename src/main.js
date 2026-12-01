@@ -8,9 +8,10 @@ import { renderDatosCliente, renderConfigComercial, attachNEListeners } from "./
 import { renderClienteEmpresa, attachClienteEmpresa } from "./steps/clienteEmpresaStep.js";
 import { renderClienteCaptacion, attachClienteCaptacion } from "./steps/clienteCaptacionStep.js";
 import { renderClienteApp, attachClienteApp } from "./steps/clienteAppStep.js";
+import { renderClienteModulo, attachClienteModulo } from "./steps/clienteSimpleStep.js";
 import { renderSeleccionStep, attachSeleccionListeners } from "./steps/seleccionStep.js";
 import { renderCaptacionStep, attachCaptacionListeners } from "./steps/captacionStep.js";
-import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM, renderClienteProcSel, renderClienteEntidad } from "./steps/procesoComercialStep.js";
+import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM, renderClienteProcSel, renderClienteEntidad, attachClienteProcSel, attachClienteEntidad } from "./steps/procesoComercialStep.js";
 import { renderReporteriaStep, attachReporteriaListeners } from "./steps/reporteriaStep.js";
 import { renderChatbotStep, attachChatbotListeners } from "./steps/chatbotStep.js";
 import { renderRRHHStep, attachRRHHListeners } from "./steps/rrhhStep.js";
@@ -396,10 +397,10 @@ function render() {
   else if (stepKey === "captacion") bodyHtml = modoCliente ? renderClienteCaptacion(state) : renderCaptacionStep(state);
   else if (stepKey === "proc-sel") bodyHtml = modoCliente ? renderClienteProcSel(state) : renderProcSel(state);
   else if (entityKey) { prepararEntidad(entityKey); bodyHtml = modoCliente ? renderClienteEntidad(state, entityKey) : renderEntityForm(state, entityKey); }
-  else if (stepKey === "reporteria") bodyHtml = renderReporteriaStep(state);
-  else if (stepKey === "chatbot") bodyHtml = renderChatbotStep(state);
+  else if (stepKey === "reporteria") bodyHtml = modoCliente ? renderClienteModulo(state, "reporteria") : renderReporteriaStep(state);
+  else if (stepKey === "chatbot") bodyHtml = modoCliente ? renderClienteModulo(state, "chatbot") : renderChatbotStep(state);
   else if (stepKey === "rrhh") bodyHtml = renderRRHHStep(state);
-  else if (stepKey === "api") bodyHtml = renderAPIStep(state);
+  else if (stepKey === "api") bodyHtml = modoCliente ? renderClienteModulo(state, "api") : renderAPIStep(state);
   else if (stepKey === "app") bodyHtml = modoCliente ? renderClienteApp(state) : renderAppStep(state);
   else if (stepKey === "confirmacion") bodyHtml = renderConfirmacionStep(state, false);
 
@@ -515,13 +516,15 @@ function render() {
   if (stepKey === "cliente-datos") { if (modoCliente) attachClienteEmpresa(card, state, onChange); else attachNEListeners(card, state, onChange); }
   else if (stepKey === "com-config") attachNEListeners(card, state, onChange);
   else if (stepKey === "seleccion") attachSeleccionListeners(card, state, onChange);
-  else if (stepKey === "equipo" || stepKey === "proc-sel" || entityKey) attachProcesoComercialListeners(card, state, onChange);
+  else if (entityKey) { if (modoCliente) attachClienteEntidad(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
+  else if (stepKey === "proc-sel") { if (modoCliente) attachClienteProcSel(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
+  else if (stepKey === "equipo") attachProcesoComercialListeners(card, state, onChange);
   else if (stepKey === "captacion") { if (modoCliente) attachClienteCaptacion(card, state, onChange); else attachCaptacionListeners(card, state, onChange); }
   else if (stepKey === "proceso") attachProcesoComercialListeners(card, state, onChange);
-  else if (stepKey === "reporteria") attachReporteriaListeners(card, state, onChange);
-  else if (stepKey === "chatbot") attachChatbotListeners(card, state, onChange);
+  else if (stepKey === "reporteria") { if (modoCliente) attachClienteModulo(card, state, onChange); else attachReporteriaListeners(card, state, onChange); }
+  else if (stepKey === "chatbot") { if (modoCliente) attachClienteModulo(card, state, onChange); else attachChatbotListeners(card, state, onChange); }
   else if (stepKey === "rrhh") attachRRHHListeners(card, state, onChange);
-  else if (stepKey === "api") attachAPIListeners(card, state, onChange);
+  else if (stepKey === "api") { if (modoCliente) attachClienteModulo(card, state, onChange); else attachAPIListeners(card, state, onChange); }
   else if (stepKey === "app") { if (modoCliente) attachClienteApp(card, state, onChange); else attachAppListeners(card, state, onChange); }
   else if (stepKey === "confirmacion") attachConfirmacionListeners(card, state, onChange, null);
 }

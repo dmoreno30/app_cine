@@ -111,47 +111,138 @@ export function renderProcSel(state) {
 }
 
 /* ============================================================
-   VERSIONES CLIENTE (extranet) — formulario reducido.
-   Al cliente NO se le pide: paso a paso, campos, automatizaciones,
-   actividades, tiempos, capacitación ni consideraciones. Solo lo
-   esencial: qué procesos usa y, por proceso, el flujo y las etapas.
+   VERSIONES CLIENTE (extranet) — formulario reducido e intuitivo.
+   Al cliente NO se le pide: paso a paso, automatizaciones, actividades,
+   tiempos, capacitación ni consideraciones. Sí: qué procesos usa y,
+   por proceso, el flujo, las etapas, los campos que necesita, si se
+   integra con otro software y si necesita reportería.
    ============================================================ */
 
-// "Procesos comerciales" para el cliente: intro simple + selector. Sin tiempos.
+// Nombres amables de cada proceso para el cliente.
+const CLI_PROC_LABEL = {
+  prospectos: "Prospección", negociaciones: "Negociación", contactos: "Gestión de Contacto",
+  companias: "Gestión de Compañías", cotizaciones: "Cotización", facturas: "Facturación", postventa: "Post-venta"
+};
+
+// "Procesos comerciales" (cliente): selección simple y clara de qué usa.
 export function renderClienteProcSel(state) {
+  if (!state.entidadesHabilitadas) state.entidadesHabilitadas = {};
+  const cards = ORDEN_ENTIDADES.map((key) => {
+    const cfg = ENTIDADES[key];
+    const oblig = cfg.obligatorio;
+    const on = oblig || !!state.entidadesHabilitadas[key];
+    const marca = oblig
+      ? `<span class="cli-pill">Siempre</span>`
+      : `<span class="cli-tick ${on ? "on" : ""}">${on ? '<i class="ti ti-check"></i>' : ""}</span>`;
+    return `
+      <div class="cli-card ${on ? "on" : ""} ${oblig ? "fija" : ""}" ${oblig ? "" : `data-cli-entidad="${key}"`}>
+        <div class="cli-card-ico"><i class="ti ${cfg.icon}"></i></div>
+        <div class="cli-card-body">
+          <div class="cli-card-tit">${CLI_PROC_LABEL[key] || cfg.label}</div>
+          <div class="cli-card-desc">${escapeHtml(cfg.info || "")}</div>
+        </div>
+        ${marca}
+      </div>`;
+  }).join("");
   return `
     <p class="step-title">Tu proceso comercial</p>
-    <p class="step-helper">Marcá las partes de tu proceso de ventas que usás hoy. Cada una aparecerá en el menú para que nos cuentes cómo funciona.</p>
-    ${renderEntityMap(state, null)}`;
+    <p class="step-helper">Tocá las partes de tu proceso de ventas que usás hoy. Cada una que marques aparece en el menú de la izquierda para que nos cuentes cómo funciona. Contacto, Compañías y Negociación son la base y van siempre.</p>
+    <div class="cli-cards">${cards}</div>`;
 }
 
-// Un subproceso (prospección, negociación, etc.) para el cliente: solo flujo y,
-// si corresponde, etapas. Nada de tiempos.
+export function attachClienteProcSel(container, state, onChange) {
+  if (!state.entidadesHabilitadas) state.entidadesHabilitadas = {};
+  container.querySelectorAll("[data-cli-entidad]").forEach((el) => el.addEventListener("click", () => {
+    const k = el.getAttribute("data-cli-entidad");
+    state.entidadesHabilitadas[k] = !state.entidadesHabilitadas[k];
+    onChange({ rerender: true });
+  }));
+}
+
+// Un subproceso (prospección, negociación, etc.) para el cliente: flujo, etapas,
+// campos que necesita, integración con otro software y reportería. Sin tiempos.
 export function renderClienteEntidad(state, key) {
   const cfg = ENTIDADES[key];
   if (cfg.type === "postventa") return renderPostventaForm(state.entidades[key]);
   const esPipeline = cfg.type === "pipeline";
-  const pipe = esPipeline ? pipeActivo(state, key) : state.entidades[key];
+  const ent = state.entidades[key];
+  const pipe = esPipeline ? pipeActivo(state, key) : ent;
+  if (!Array.isArray(ent.camposPersonalizados)) ent.camposPersonalizados = [];
+  const integ = ent.integracion || { activo: false, detalle: "" };
+  const rep = ent.reporteria || { activo: false, detalle: "" };
 
   const flujo = `
     <div class="field-block">
-      <label class="field-label">¿Cómo funciona este proceso? <span style="font-weight:400;color:var(--text-secondary)">— ${escapeHtml(cfg.label.toLowerCase())}</span></label>
+      <label class="field-label">¿Cómo funciona este proceso?</label>
       <p class="step-helper">Contanos con tus palabras cómo se maneja hoy, de principio a fin.</p>
       <textarea data-entity-text="${key}" data-entity-prop="flujo" rows="5" placeholder="Ej. Llega un interesado, lo registramos, lo contactamos y le hacemos seguimiento hasta cerrar o descartar…">${escapeHtml(pipe.flujo || "")}</textarea>
     </div>`;
 
   const etapas = esPipeline ? `
-    <div class="field-block" style="border-top:1px solid #eee;margin-top:14px;padding-top:12px">
+    <div class="field-block cli-sec">
       <label class="field-label">¿Qué etapas tiene este proceso?</label>
       <p class="step-helper">Las fases por las que pasa (ej. Nuevo → Contactado → Propuesta → Ganado). Agregá las que correspondan.</p>
       ${renderStageList(key, "etapasProgreso", "Etapas de avance", pipe.etapasProgreso, "et-progreso")}
       ${renderStageList(key, "etapasFallo", "Etapas de descarte (cuando no se concreta)", pipe.etapasFallo, "et-descarte")}
     </div>` : "";
 
+  const campos = `
+    <div class="field-block cli-sec">
+      <label class="field-label">¿Necesitás guardar algún dato especial?</label>
+      <p class="step-helper">Los datos básicos ya vienen en Bitrix24. Agregá acá solo los campos propios de tu negocio que quieras registrar (podés sumar varios).</p>
+      ${renderFieldList(key, ent.camposPersonalizados)}
+    </div>`;
+
+  const integracion = `
+    <div class="field-block cli-sec">
+      <label class="chk-line"><input type="checkbox" data-cli-ent-integ="${key}" ${integ.activo ? "checked" : ""}> Este proceso necesita conectarse con otro software</label>
+      ${integ.activo ? `
+        <div class="rep-field" style="margin-top:8px">
+          <label>¿Con cuál y para qué?</label>
+          <input type="text" data-cli-ent-integ-det="${key}" value="${escapeAttr(integ.detalle || "")}" placeholder="Ej. Con nuestro sistema de facturación, para traer las facturas…">
+        </div>` : `<p class="step-helper" style="margin-top:2px;font-size:12px">Marcalo solo si este proceso debe leer o enviar datos a otro sistema que ya usás.</p>`}
+    </div>`;
+
+  const reporteria = `
+    <div class="field-block cli-sec">
+      <label class="chk-line"><input type="checkbox" data-cli-ent-rep="${key}" ${rep.activo ? "checked" : ""}> Necesito reportes o indicadores sobre este proceso</label>
+      ${rep.activo ? `
+        <div class="rep-field" style="margin-top:8px">
+          <label>¿Qué te gustaría medir o ver?</label>
+          <input type="text" data-cli-ent-rep-det="${key}" value="${escapeAttr(rep.detalle || "")}" placeholder="Ej. Cuántos prospectos entran por mes y cuántos se convierten…">
+        </div>` : `<p class="step-helper" style="margin-top:2px;font-size:12px">Marcalo si querés tableros o reportes de este proceso.</p>`}
+    </div>`;
+
   return `
-    <p class="step-title">${escapeHtml(cfg.label)}</p>
+    <p class="step-title">${CLI_PROC_LABEL[key] || cfg.label}</p>
     ${flujo}
-    ${etapas}`;
+    ${etapas}
+    ${campos}
+    ${integracion}
+    ${reporteria}`;
+}
+
+// Listeners del subproceso cliente: reusa flujo/etapas/campos del dev (defensivo)
+// y agrega integración y reportería.
+export function attachClienteEntidad(container, state, onChange) {
+  attachProcesoComercialListeners(container, state, onChange);
+  const setEnt = (key, prop, val) => {
+    const e = state.entidades[key];
+    if (!e[prop] || typeof e[prop] !== "object") e[prop] = { activo: false, detalle: "" };
+    e[prop][val.k] = val.v;
+  };
+  container.querySelectorAll("[data-cli-ent-integ]").forEach((el) => el.addEventListener("change", (e) => {
+    setEnt(el.getAttribute("data-cli-ent-integ"), "integracion", { k: "activo", v: e.target.checked }); onChange({ rerender: true });
+  }));
+  container.querySelectorAll("[data-cli-ent-integ-det]").forEach((el) => el.addEventListener("input", (e) => {
+    setEnt(el.getAttribute("data-cli-ent-integ-det"), "integracion", { k: "detalle", v: e.target.value }); onChange({ rerender: false });
+  }));
+  container.querySelectorAll("[data-cli-ent-rep]").forEach((el) => el.addEventListener("change", (e) => {
+    setEnt(el.getAttribute("data-cli-ent-rep"), "reporteria", { k: "activo", v: e.target.checked }); onChange({ rerender: true });
+  }));
+  container.querySelectorAll("[data-cli-ent-rep-det]").forEach((el) => el.addEventListener("input", (e) => {
+    setEnt(el.getAttribute("data-cli-ent-rep-det"), "reporteria", { k: "detalle", v: e.target.value }); onChange({ rerender: false });
+  }));
 }
 
 export function renderEntityForm(state, key) {
