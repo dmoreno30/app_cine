@@ -190,9 +190,42 @@ export function renderClienteConfigComercial(state) {
   };
   const pb = emp.productosEnBitrix || "";
 
+  const impuestoRows = (emp.impuestos || []).map((t, i) => `
+    <div class="row-flex">
+      <input type="text" data-imp-idx="${i}" data-imp-prop="nombre" value="${escapeAttr(t.nombre)}" placeholder="Nombre (ej. IVA, IGV)">
+      <input type="text" data-imp-idx="${i}" data-imp-prop="porcentaje" value="${escapeAttr(t.porcentaje)}" placeholder="%" style="max-width:90px">
+      <button class="icon-btn" data-remove-imp="${i}"><i class="ti ti-x"></i></button>
+    </div>`).join("");
+  const bloqueImpuestos = emp.usaImpuestos ? `
+    <div class="field-block">
+      <label class="field-label">¿En qué país pagás esos impuestos?</label>
+      <input type="text" data-empresa-paisimp value="${escapeAttr(emp.paisImpuestos || "")}" placeholder="Ej. México, Perú, Colombia…">
+    </div>
+    <div class="field-block">
+      <label class="field-label">¿Qué impuestos aplicás? <span style="font-weight:400;color:var(--text-secondary)">— nombre y porcentaje</span></label>
+      ${impuestoRows}
+      <button class="add-btn" data-add-imp><i class="ti ti-plus" style="margin-right:4px"></i>Agregar impuesto</button>
+    </div>` : "";
+
   return `
     <p class="step-title">Configuración general</p>
     <p class="step-helper">Unos datos de tu operación comercial para dejar Bitrix24 a tu medida.</p>
+
+    <div class="field-block">
+      <label class="field-label">Razón social</label>
+      <p class="step-helper" style="margin-top:2px">El nombre legal con el que factura tu empresa.</p>
+      <input type="text" data-empresa-razonsocial value="${escapeAttr(emp.razonSocial || "")}" placeholder="Ej. Comercial del Sur S.A.">
+    </div>
+    <div class="field-block">
+      <label class="field-label">¿Usás RUC / RFC u otra identificación fiscal?</label>
+      <p class="step-helper" style="margin-top:2px">El número con el que tu empresa está registrada ante el fisco (RUC, RFC, NIT, CUIT…).</p>
+      <input type="text" data-empresa-idfiscal value="${escapeAttr(emp.idFiscal || "")}" placeholder="Ej. RUC 20123456789">
+    </div>
+    <div class="field-block">
+      <label class="field-label">¿A qué industria pertenece tu empresa?</label>
+      <p class="step-helper" style="margin-top:2px">El sector o rubro principal de tu negocio.</p>
+      <input type="text" data-empresa-industria value="${escapeAttr(emp.industria || "")}" placeholder="Ej. Retail, construcción, salud, servicios…">
+    </div>
 
     <div class="field-block">
       <label class="field-label">¿Qué tipo de productos o servicios vendés?</label>
@@ -237,7 +270,12 @@ export function renderClienteConfigComercial(state) {
       <label class="field-label">¿Qué tipos de compañía manejás?</label>
       <p class="step-helper">Ej. Empresa, pyme, institución… Podés agregar varios.</p>
       ${lista("tiposCompania", emp.tiposCompania, "Ej. Pyme")}
-    </div>`;
+    </div>
+
+    <div class="field-block">
+      <label class="chk-line"><input type="checkbox" data-empresa-usaimp ${emp.usaImpuestos ? "checked" : ""}> Mi empresa cobra impuestos (IVA, IGV, etc.)</label>
+    </div>
+    ${bloqueImpuestos}`;
 }
 
 export function attachClienteConfigComercial(container, state, onChange) {
@@ -245,6 +283,10 @@ export function attachClienteConfigComercial(container, state, onChange) {
   const emp = state.empresa;
   const pb = container.querySelector("[data-empresa-productosbitrix]");
   if (pb) pb.addEventListener("change", (e) => { emp.productosEnBitrix = e.target.value; onChange({ rerender: false }); });
+  const bindI = (sel, setter) => { const el = container.querySelector(sel); if (el) el.addEventListener("input", (e) => { setter(e.target.value); onChange({ rerender: false }); }); };
+  bindI("[data-empresa-razonsocial]", (v) => emp.razonSocial = v);
+  bindI("[data-empresa-idfiscal]", (v) => emp.idFiscal = v);
+  bindI("[data-empresa-industria]", (v) => emp.industria = v);
   const ensure = (a) => { if (!Array.isArray(emp[a])) emp[a] = []; return emp[a]; };
   container.querySelectorAll("[data-lista]").forEach((el) => el.addEventListener("input", (e) => {
     const a = el.getAttribute("data-lista"); const i = parseInt(el.getAttribute("data-lista-idx"), 10); ensure(a)[i] = e.target.value; onChange({ rerender: false });

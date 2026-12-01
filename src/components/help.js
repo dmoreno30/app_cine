@@ -13,6 +13,7 @@ export const HELP = {
   chatbot: "Un chatbot es un asistente automático que responde y atiende a tus clientes por chat, sin que una persona tenga que estar siempre disponible.",
   api: "Una integración (API) conecta Bitrix24 con otro sistema que ya usás, para que compartan información automáticamente y no tengas que cargar datos dos veces.",
   app: "Una aplicación a medida es una herramienta hecha especialmente para tu empresa dentro de Bitrix24.",
+  roles: "Un rol define cómo usa Bitrix24 cada persona de tu equipo: por ejemplo un vendedor carga y hace seguimiento de sus oportunidades, y un supervisor revisa el trabajo del equipo y los reportes. Contanos qué roles tenés y qué hace cada uno; nosotros definimos los permisos.",
 
   // Subprocesos comerciales (módulos)
   marketing: "Marketing (captación) es cómo llegan los posibles clientes a tu empresa: redes sociales, página web, WhatsApp, etc. Acá se ordena por dónde entra la gente interesada.",

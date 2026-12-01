@@ -8,7 +8,7 @@ import { renderDatosCliente, renderConfigComercial, attachNEListeners, renderCli
 import { renderClienteEmpresa, attachClienteEmpresa } from "./steps/clienteEmpresaStep.js";
 import { renderClienteCaptacion, attachClienteCaptacion } from "./steps/clienteCaptacionStep.js";
 import { renderClienteApp, attachClienteApp } from "./steps/clienteAppStep.js";
-import { renderClienteModulo, attachClienteModulo } from "./steps/clienteSimpleStep.js";
+import { renderClienteModulo, attachClienteModulo, renderClienteRoles, attachClienteRoles } from "./steps/clienteSimpleStep.js";
 import { renderSeleccionStep, attachSeleccionListeners } from "./steps/seleccionStep.js";
 import { renderCaptacionStep, attachCaptacionListeners } from "./steps/captacionStep.js";
 import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM, renderClienteProcSel, renderClienteEntidad, attachClienteProcSel, attachClienteEntidad } from "./steps/procesoComercialStep.js";
@@ -65,6 +65,7 @@ function normalizar(s) {
       ...base.captacion, ...cap,
       canales: Array.isArray(cap.canales) ? cap.canales : base.captacion.canales,
       conexiones: Array.isArray(cap.conexiones) ? cap.conexiones : base.captacion.conexiones,
+      campanas: { ...base.captacion.campanas, ...(cap.campanas || {}) },
       chatbot: { ...base.captacion.chatbot, ...(cap.chatbot || {}) }
     },
     entidadesHabilitadas: { ...base.entidadesHabilitadas, ...(s.entidadesHabilitadas || {}) },
@@ -393,7 +394,7 @@ function render() {
   if (stepKey === "cliente-datos") bodyHtml = modoCliente ? renderClienteEmpresa(state) : renderDatosCliente(state);
   else if (stepKey === "com-config") bodyHtml = modoCliente ? renderClienteConfigComercial(state) : renderConfigComercial(state);
   else if (stepKey === "seleccion") bodyHtml = renderSeleccionStep(state, modoCliente);
-  else if (stepKey === "equipo") bodyHtml = renderRolesCRM(state);
+  else if (stepKey === "equipo") bodyHtml = modoCliente ? renderClienteRoles(state) : renderRolesCRM(state);
   else if (stepKey === "captacion") bodyHtml = modoCliente ? renderClienteCaptacion(state) : renderCaptacionStep(state);
   else if (stepKey === "proc-sel") bodyHtml = modoCliente ? renderClienteProcSel(state) : renderProcSel(state);
   else if (entityKey) { prepararEntidad(entityKey); bodyHtml = modoCliente ? renderClienteEntidad(state, entityKey) : renderEntityForm(state, entityKey); }
@@ -518,7 +519,7 @@ function render() {
   else if (stepKey === "seleccion") attachSeleccionListeners(card, state, onChange);
   else if (entityKey) { if (modoCliente) attachClienteEntidad(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
   else if (stepKey === "proc-sel") { if (modoCliente) attachClienteProcSel(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
-  else if (stepKey === "equipo") attachProcesoComercialListeners(card, state, onChange);
+  else if (stepKey === "equipo") { if (modoCliente) attachClienteRoles(card, state, onChange); else attachProcesoComercialListeners(card, state, onChange); }
   else if (stepKey === "captacion") { if (modoCliente) attachClienteCaptacion(card, state, onChange); else attachCaptacionListeners(card, state, onChange); }
   else if (stepKey === "proceso") attachProcesoComercialListeners(card, state, onChange);
   else if (stepKey === "reporteria") { if (modoCliente) attachClienteModulo(card, state, onChange); else attachReporteriaListeners(card, state, onChange); }

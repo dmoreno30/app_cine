@@ -119,6 +119,9 @@ export function defaultState() {
     meta: { url: "", licencia: "", licenciaVence: "", consultor: "", jefeProyecto: "", version: "1.0", estado: "EN CREACIÓN" },
     ne: { descripcion: "" },
     empresa: {
+      razonSocial: "",         // (comercial) razón social del vendedor
+      idFiscal: "",            // (comercial) RUC / RFC / identificación fiscal
+      industria: "",           // (comercial) tipo de industria
       tipoProductos: "",
       productosEnBitrix: "",   // ¿tiene sus productos cargados en Bitrix24? (sí/no)
       monedas: Object.fromEntries(MONEDAS.map((m) => [m.key, false])),
@@ -212,6 +215,8 @@ export function defaultState() {
       canales: [],          // [{ tipo, nombre, colapsado, conector?, url?, tiempo?, flujo:[{ accion, responsable, condicion, tiempo }] }]
       // Actividades de conexión de canales abiertos (una puede cubrir varios canales)
       conexiones: [],       // [{ titulo, tiempo }]
+      // Campañas salientes solicitadas por el cliente (extranet).
+      campanas: { email: false, whatsapp: false, sms: false },
       chatbot: { necesita: false, descripcion: "" }  // legacy (no se muestra)
     },
     entidadesHabilitadas,

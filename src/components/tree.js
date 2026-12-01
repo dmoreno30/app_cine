@@ -49,6 +49,7 @@ export function getArbol(state, opts = {}) {
     // a) Configuración general (cliente y desarrollador) · b) Equipo (solo desarrollador)
     if (modoCliente) {
       nodes.push({ key: "com-config", label: "Configuración general", icon: "ti-adjustments", area: "comercial", child: true });
+      nodes.push({ key: "equipo", label: "Equipo y roles", icon: "ti-users", area: "comercial", child: true });
     } else {
       nodes.push({ key: "com-config", label: "a) Configuración general", icon: "ti-adjustments", area: "comercial", child: true });
       nodes.push({ key: "equipo", label: "b) Equipo y estructura", icon: "ti-users", area: "comercial", child: true });
