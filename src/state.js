@@ -145,7 +145,7 @@ export function defaultState() {
     // Consideraciones por NE (texto libre que se agrega al final de cada NE en el iCINE)
     consideraciones: { captacion: "", proceso: "", reporteria: "", chatbot: "", api: "", app: "", rrhh: "" },
     // Capacitación (CIP) por NE: [{ titulo, tiempo }]
-    cip: { captacion: [], proceso: PROCESO_CIP.map((c) => ({ titulo: c.titulo, tiempo: c.tiempo })), reporteria: [], chatbot: [], api: [], app: [], rrhh: [] },
+    cip: { captacion: CAPTACION_CIP.map((c) => ({ titulo: c.titulo, tiempo: c.tiempo })), proceso: PROCESO_CIP.map((c) => ({ titulo: c.titulo, tiempo: c.tiempo })), reporteria: [], chatbot: [], api: [], app: [], rrhh: [] },
     // Pruebas (solo tiempos) para la tabla del punto 5
     pruebas: {
       qa: [{ titulo: "Pruebas internas QA", tiempo: "" }],

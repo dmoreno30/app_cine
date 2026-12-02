@@ -427,9 +427,9 @@ function render() {
   }
 
   // Campo "Consideraciones" + Capacitación (CIP) por NE: solo desarrollador.
-  // "proceso" se maneja dentro del nodo "Procesos comerciales" (renderProcSel);
-  // "captacion" captura lo suyo dentro del propio paso.
-  const NE_CONS = { reporteria: "reporteria", chatbot: "chatbot", api: "api", app: "app", rrhh: "rrhh" };
+  // "proceso" se maneja dentro del nodo "Procesos comerciales" (renderProcSel).
+  // Marketing (captacion) incluye su Capacitación (CIP) + Consideraciones aquí.
+  const NE_CONS = { captacion: "captacion", reporteria: "reporteria", chatbot: "chatbot", api: "api", app: "app", rrhh: "rrhh" };
   if (!modoCliente && NE_CONS[stepKey]) {
     const ck = NE_CONS[stepKey];
     if (!state.cip) state.cip = {};
