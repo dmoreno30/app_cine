@@ -1,6 +1,6 @@
 import { defaultState, resetState, PIPELINE_NOMBRE_DEF } from "./state.js";
 import { ENTIDADES } from "./data/config.js";
-import { getArbol, renderArbol } from "./components/tree.js";
+import { getArbol, renderArbol, renderArbolCliente, nodeCompleto, cliLabel } from "./components/tree.js";
 import { HELP, helpBar, initHelp } from "./components/help.js";
 import { renderHeader } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
@@ -8,7 +8,7 @@ import { renderDatosCliente, renderConfigComercial, attachNEListeners, renderCli
 import { renderClienteEmpresa, attachClienteEmpresa } from "./steps/clienteEmpresaStep.js";
 import { renderClienteCaptacion, attachClienteCaptacion } from "./steps/clienteCaptacionStep.js";
 import { renderClienteApp, attachClienteApp } from "./steps/clienteAppStep.js";
-import { renderClienteModulo, attachClienteModulo, renderClienteRoles, attachClienteRoles } from "./steps/clienteSimpleStep.js";
+import { renderClienteModulo, attachClienteModulo, renderClienteRoles, attachClienteRoles, renderClienteFinish } from "./steps/clienteSimpleStep.js";
 import { renderSeleccionStep, attachSeleccionListeners } from "./steps/seleccionStep.js";
 import { renderCaptacionStep, attachCaptacionListeners } from "./steps/captacionStep.js";
 import { renderProcesoComercialStep, attachProcesoComercialListeners, renderProcSel, renderEntityForm, prepararEntidad, renderRolesCRM, renderClienteProcSel, renderClienteEntidad, attachClienteProcSel, attachClienteEntidad, renderClientePeriferico, renderClienteEcommerce, renderClienteCatalogo, attachClientePeriferico } from "./steps/procesoComercialStep.js";
@@ -418,6 +418,7 @@ function render() {
   else if (stepKey === "api") bodyHtml = modoCliente ? renderClienteModulo(state, "api") : renderAPIStep(state);
   else if (stepKey === "app") bodyHtml = modoCliente ? renderClienteApp(state) : renderAppStep(state);
   else if (stepKey === "confirmacion") bodyHtml = renderConfirmacionStep(state, false);
+  else if (stepKey === "cli-finish") bodyHtml = renderClienteFinish(state);
 
   // Ayuda con textos fijos SOLO en el formulario del cliente (extranet).
   if (modoCliente) {
@@ -477,15 +478,44 @@ function render() {
     ? `<div class="aviso" style="background:#fff4e5;border:1px solid #ffd59e;color:#8a5a00;padding:10px 12px;border-radius:8px;margin-bottom:12px"><i class="ti ti-lock"></i> Este formulario ya fue enviado y está en solo lectura.</div>`
     : "";
 
-  app.innerHTML = `${renderHeader()}${barra}
-    <div class="wizard-layout">
-      ${renderArbol(currentNodeKey, nodes)}
-      <div class="wizard-main">
-        <div class="card">${bannerBloqueo}${bodyHtml}</div>
+  // Encabezado de progreso + navegación con nombres (solo cliente).
+  let cliHdr = "";
+  let navHtml = `
         <div class="nav-row">
           <button class="nav-btn" data-nav="prev" ${nodeIdx === 0 ? "disabled" : ""}>Anterior</button>
           ${nodeIdx >= nodes.length - 1 ? "" : '<button class="nav-btn primary" data-nav="next">Siguiente<i class="ti ti-arrow-right" style="margin-left:6px"></i></button>'}
+        </div>`;
+  if (modoCliente) {
+    const total = nodes.length;
+    const stepNo = nodeIdx + 1;
+    const pct = Math.round((stepNo / total) * 100);
+    const CLI_AREA_H = { cliente: "Tu empresa", comercial: "Marketing y ventas", rrhh: "Recursos Humanos", reporteria: "Reportes", otros: "Otros", cierre: "Para terminar" };
+    const crumb = CLI_AREA_H[node.area] || "";
+    cliHdr = `
+      <div class="cli-stephdr">
+        <div class="cli-stephdr-top">
+          <span class="cli-crumb">${escapeHtml(crumb)}</span>
+          <span class="cli-stepno">Paso ${stepNo} de ${total}</span>
         </div>
+        <div class="cli-prog"><div class="cli-prog-bar" style="width:${pct}%"></div></div>
+      </div>`;
+    const nextNode = nodes[nodeIdx + 1];
+    const prevBtn = `<button class="nav-btn" data-nav="prev" ${nodeIdx === 0 ? "disabled" : ""}><i class="ti ti-arrow-left" style="margin-right:6px"></i>Atrás</button>`;
+    const nextBtn = nextNode
+      ? `<button class="nav-btn primary" data-nav="next">Siguiente: ${escapeHtml(cliLabel(nextNode))}<i class="ti ti-arrow-right" style="margin-left:6px"></i></button>`
+      : "";
+    navHtml = `<div class="nav-row">${prevBtn}${nextBtn}</div>`;
+  }
+
+  const rail = modoCliente ? renderArbolCliente(currentNodeKey, nodes, state) : renderArbol(currentNodeKey, nodes);
+
+  app.innerHTML = `${renderHeader()}${barra}
+    <div class="wizard-layout">
+      ${rail}
+      <div class="wizard-main">
+        ${cliHdr}
+        <div class="card">${bannerBloqueo}${bodyHtml}</div>
+        ${navHtml}
       </div>
     </div>${renderFooter()}`;
 

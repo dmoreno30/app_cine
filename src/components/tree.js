@@ -5,6 +5,7 @@
 // b) Equipo y estructura, c) Macro Procesos (los subprocesos). Cada subproceso
 // abre su propio bloque. Navegación por clave; las pestañas se acceden con un clic.
 import { ENTIDADES, ORDEN_ENTIDADES, PERIFERICOS, PERI_LABEL, PERI_ICON } from "../data/config.js";
+import { escapeHtml } from "../utils.js";
 
 const PROC_LABEL = {
   prospectos: "Prospección",
@@ -88,8 +89,79 @@ export function getArbol(state, opts = {}) {
 
   // --- Cierre ---
   if (!modoCliente) nodes.push({ key: "confirmacion", label: "Generar iCINE", icon: "ti-clipboard-check", area: "cierre" });
+  else nodes.push({ key: "cli-finish", label: "Revisar y enviar", icon: "ti-send", area: "cierre" });
 
   return nodes;
+}
+
+/* ============================================================
+   RIEL DE PROGRESO — versión CLIENTE (extranet).
+   Reemplaza el árbol técnico del desarrollador por un riel en lenguaje
+   sencillo, agrupado por necesidad, con estado "completado / actual /
+   pendiente", para que la persona sepa dónde está y qué le falta.
+   ============================================================ */
+const CLI_AREA = {
+  cliente: "Tu empresa",
+  comercial: "Marketing y ventas",
+  rrhh: "Recursos Humanos",
+  reporteria: "Reportes",
+  otros: "Otros",
+  cierre: "Para terminar"
+};
+// Reetiquetado a lenguaje de cliente (sin numeración ni "a)/b)").
+const CLI_LABEL = {
+  "cliente-datos": "Tu empresa",
+  "seleccion": "¿Qué necesitas?",
+  "com-config": "Datos de tu operación",
+  "equipo": "Equipo y roles",
+  "captacion": "Marketing",
+  "proc-sel": "Tu proceso comercial",
+  "reporteria": "Reportes y tableros",
+  "cli-finish": "Revisar y enviar"
+};
+
+const _lleno = (v) => v != null && String(v).trim() !== "";
+
+// ¿La sección tiene contenido cargado por el cliente? (indicador de progreso)
+export function nodeCompleto(state, node) {
+  const s = state || {};
+  const k = node.key;
+  try {
+    if (k === "cliente-datos") return _lleno(s.cliente) || _lleno(s.ne && s.ne.descripcion) || _lleno(s.meta && s.meta.url);
+    if (k === "seleccion") { const d = s.desarrollos || {}; return Object.values(d).some(Boolean); }
+    if (k === "com-config") { const e = s.empresa || {}; return [e.razonSocial, e.idFiscal, e.industria, e.tipoProductos, e.direccion].some(_lleno) || (Array.isArray(e.impuestos) && e.impuestos.length > 0) || (Array.isArray(e.origenes) && e.origenes.length > 0) || (Array.isArray(e.tiposContacto) && e.tiposContacto.length > 0); }
+    if (k === "equipo") return Array.isArray(s.roles) && s.roles.some((r) => _lleno(r.rol) || _lleno(r.observaciones));
+    if (k === "captacion") { const c = s.captacion || {}; return _lleno(c.intro) || (Array.isArray(c.canales) && c.canales.length > 0) || (c.campanas && Object.values(c.campanas).some(Boolean)); }
+    if (k === "proc-sel") { const p = s.perifericos || {}; const pas = s.pasarelas || {}; return Object.values(p).some((x) => x && x.on) || ["stripe", "paypal", "mercadopago"].some((v) => pas[v]) || _lleno(pas.otros); }
+    if (node.proc) { const ent = (s.entidades || {})[node.proc] || {}; const pipe = (Array.isArray(ent.pipelines) && ent.pipelines[ent.pipelineActivo || 0]) || ent; return _lleno(pipe.flujo) || (Array.isArray(ent.camposPersonalizados) && ent.camposPersonalizados.length > 0) || (Array.isArray(pipe.etapasProgreso) && pipe.etapasProgreso.length > 0) || _lleno(ent.comunicacion); }
+    if (node.peri) { const p = (s.perifericos || {})[node.peri] || {}; return _lleno(p.objetivo) || _lleno(p.flujo) || _lleno(p.modo) || _lleno(p.detalle) || _lleno(p.comunicacion) || (Array.isArray(p.etapas) && p.etapas.length > 0); }
+    if (k === "reporteria" || k === "chatbot" || k === "api") return _lleno((s.notaCliente || {})[k]);
+    if (k === "app") { const a = s.app || {}; return _lleno(a.descripcion) || _lleno(a.tipo); }
+  } catch (e) { /* noop */ }
+  return false;
+}
+
+export function cliLabel(node) { return CLI_LABEL[node.key] || node.label; }
+
+export function renderArbolCliente(currentKey, nodes, state) {
+  const bloques = AREAS.map((area) => {
+    const hojas = nodes.filter((n) => n.area === area.key);
+    if (!hojas.length) return "";
+    const items = hojas.map((n) => {
+      const cur = n.key === currentKey;
+      const done = !cur && nodeCompleto(state, n);
+      const mark = cur
+        ? '<span class="cq-dot cur"></span>'
+        : done ? '<span class="cq-dot done"><i class="ti ti-check"></i></span>' : '<span class="cq-dot"></span>';
+      const cls = ["cq-leaf"];
+      if (cur) cls.push("active");
+      if (done) cls.push("done");
+      if (n.sub) cls.push("sub");
+      return `<button class="${cls.join(" ")}" data-goto-key="${n.key}">${mark}<span class="cq-label">${escapeHtml(cliLabel(n))}</span></button>`;
+    }).join("");
+    return `<div class="cq-group"><div class="cq-group-h">${escapeHtml(CLI_AREA[area.key] || area.label)}</div>${items}</div>`;
+  }).join("");
+  return `<nav class="cli-rail" aria-label="Progreso del formulario">${bloques}</nav>`;
 }
 
 export function renderArbol(currentKey, nodes) {

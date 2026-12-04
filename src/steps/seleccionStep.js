@@ -64,8 +64,45 @@ function cardProx(m, ayuda) {
     </div>`;
 }
 
+// --- Tarjeta amable para el cliente (grid, sin numeración técnica) ---
+function needCard(m, on) {
+  return `
+    <button type="button" class="cli-need ${on ? "on" : ""}" data-toggle-des="${m.key}">
+      <span class="cli-need-ic"><i class="ti ${m.icon}"></i></span>
+      <span class="cli-need-body">
+        <span class="cli-need-tit">${m.label}</span>
+        <span class="cli-need-desc">${m.desc || ""}</span>
+      </span>
+      <span class="cli-need-tick">${on ? '<i class="ti ti-check"></i>' : ""}</span>
+    </button>`;
+}
+function needSoon(m) {
+  return `
+    <div class="cli-need soon">
+      <span class="cli-need-ic"><i class="ti ${m.icon}"></i></span>
+      <span class="cli-need-body">
+        <span class="cli-need-tit">${m.label}</span>
+        <span class="cli-need-desc"><i class="ti ti-clock"></i> Próximamente</span>
+      </span>
+    </div>`;
+}
+
 export function renderSeleccionStep(state, modoCliente) {
   const d = ensureDesarrollos(state);
+
+  // ---- Versión CLIENTE: grid de tarjetas claras y acogedoras ----
+  if (modoCliente) {
+    const macrosCli = MACROS.map((m) => m.soon ? needSoon(m) : needCard(m, activo(d, m.key))).join("");
+    const otrosCli = OTROS.map((m) => needCard(m, d[m.key])).join("");
+    const algo = Object.values(d).some(Boolean);
+    return `
+      <p class="step-title">¿Qué necesitas?</p>
+      <p class="step-helper">Elige todo lo que tu empresa quiere resolver con Bitrix24. Según lo que marques, te haremos unas pocas preguntas sencillas. Puedes cambiar tu elección cuando quieras.</p>
+      <div class="cli-need-grid">${macrosCli}</div>
+      <p class="field-label" style="margin-top:20px">Otros procesos</p>
+      <div class="cli-need-grid">${otrosCli}</div>
+      <div class="cli-nota" style="margin-top:18px"><i class="ti ${algo ? "ti-arrow-down" : "ti-hand-click"}"></i> ${algo ? "Listo. Avanza con <b>Siguiente</b> y te preguntaremos lo necesario para cada punto." : "Toca una o varias opciones para empezar."}</div>`;
+  }
 
   const macros = MACROS.map((m) => m.soon ? cardProx(m, modoCliente) : card(m, activo(d, m.key), m.n, modoCliente)).join("");
   const otros = OTROS.map((m) => card(m, d[m.key], null, modoCliente)).join("");

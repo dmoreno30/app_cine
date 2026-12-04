@@ -4,6 +4,7 @@
 // desarrollador la lea y la traduzca luego en la vista completa.
 import { escapeHtml, escapeAttr } from "../utils.js";
 import { helpBtn } from "../components/help.js";
+import { getArbol, nodeCompleto, cliLabel } from "../components/tree.js";
 
 const CFG = {
   reporteria: {
@@ -89,4 +90,48 @@ export function attachClienteRoles(container, state, onChange) {
   container.querySelectorAll("[data-rol-del]").forEach((el) => el.addEventListener("click", () => {
     state.roles.splice(parseInt(el.getAttribute("data-rol-del"), 10), 1); onChange({ rerender: true });
   }));
+}
+
+/* ============================================================
+   PANTALLA FINAL — "Revisar y enviar" (solo cliente).
+   Resume lo que la persona eligió y marca qué secciones ya tienen
+   contenido y cuáles faltan, con un enlace para editar cada una.
+   Guardar / Enviar viven en la barra de acciones inferior.
+   ============================================================ */
+export function renderClienteFinish(state) {
+  const nodes = getArbol(state, { modoCliente: true }).filter((n) => n.key !== "cli-finish");
+  const hechas = nodes.filter((n) => nodeCompleto(state, n));
+  const faltan = nodes.filter((n) => !nodeCompleto(state, n));
+  const pct = nodes.length ? Math.round((hechas.length / nodes.length) * 100) : 0;
+
+  const fila = (n, ok) => `
+    <button class="cli-rev-row ${ok ? "ok" : "pend"}" data-goto-key="${n.key}">
+      <span class="cli-rev-ic">${ok ? '<i class="ti ti-check"></i>' : '<i class="ti ti-pencil"></i>'}</span>
+      <span class="cli-rev-lbl">${escapeHtml(cliLabel(n))}</span>
+      <span class="cli-rev-act">${ok ? "Editar" : "Completar"}</span>
+    </button>`;
+
+  const faltanHtml = faltan.length
+    ? `<p class="field-label" style="margin-top:18px">Te falta contarnos</p>
+       <div class="cli-rev-list">${faltan.map((n) => fila(n, false)).join("")}</div>`
+    : `<div class="cli-nota" style="margin-top:18px"><i class="ti ti-circle-check"></i> ¡Completaste todas las secciones! Ya puedes enviar.</div>`;
+
+  const hechasHtml = hechas.length
+    ? `<p class="field-label" style="margin-top:18px">Ya nos contaste</p>
+       <div class="cli-rev-list">${hechas.map((n) => fila(n, true)).join("")}</div>`
+    : "";
+
+  return `
+    <p class="step-title">Casi listo</p>
+    <p class="step-helper">Revisa el resumen y envíanos el formulario cuando esté completo. Puedes <b>guardar un borrador</b> y volver más tarde; al <b>enviar</b>, tu equipo de asesores-e lo recibirá para empezar a trabajar. Después del envío ya no podrás editarlo.</p>
+
+    <div class="cli-finish-prog">
+      <div class="cli-finish-prog-top"><span>Progreso</span><span>${hechas.length} de ${nodes.length} secciones</span></div>
+      <div class="cli-prog"><div class="cli-prog-bar" style="width:${pct}%"></div></div>
+    </div>
+
+    ${faltanHtml}
+    ${hechasHtml}
+
+    <div class="cli-nota cli-nota--warn" style="margin-top:20px"><i class="ti ti-send"></i> Usa los botones de abajo: <b>Guardar borrador</b> para seguir después, o <b>Enviar</b> cuando esté todo listo.</div>`;
 }
